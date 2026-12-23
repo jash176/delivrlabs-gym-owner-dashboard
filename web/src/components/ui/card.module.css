@@ -68,3 +68,9 @@
   justify-content: space-between;
   gap: var(--space-sm);
 }
+
+@media (max-width: 767px) {
+  .card {
+    padding: var(--space-md);
+  }
+}

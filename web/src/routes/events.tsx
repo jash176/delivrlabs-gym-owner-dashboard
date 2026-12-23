@@ -134,7 +134,7 @@ function EventCard({ e, fmt }: { e: EventItem; fmt: Formatters }) {
               <MapPin size={13} aria-hidden /> {e.location}
             </span>
           </span>
-          <span style={{ display: 'flex', gap: 6 }}>
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             <Pill tone="brand">{KIND_LABEL[e.kind]}</Pill>
             {e.state === 'today' ? <Pill tone="success" dot>Happening today</Pill> : e.state === 'upcoming' ? <Pill>{relativeDays(e.daysAway)}</Pill> : <Pill>Completed</Pill>}
           </span>

@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { OwnerFeatureKey } from '@shared/features/feature-keys';
 
 import { useFeatureAccess } from '@/features/use-feature';
-import { useWide } from '@/hooks/use-media-query';
+import { useMediaQuery, useWide } from '@/hooks/use-media-query';
 import { layoutRows, type Span } from '@/lib/grid-layout';
 
 import styles from './adaptive-grid.module.css';
@@ -27,14 +27,16 @@ export function AdaptiveGrid({
   label,
 }: {
   items: GridItem[];
-  columns?: { base: number; wide: number };
+  /** Items per row: `phone` below 768px (default 1), `base` up to 1280px, `wide` above. */
+  columns?: { phone?: number; base: number; wide: number };
   gap?: number;
   label?: string;
 }) {
   const access = useFeatureAccess();
   const wide = useWide();
+  const phone = useMediaQuery('(max-width: 767px)');
   const visible = items.filter((i) => access(i.feature).enabled);
-  const rows = layoutRows(visible, wide ? columns.wide : columns.base);
+  const rows = layoutRows(visible, phone ? (columns.phone ?? 1) : wide ? columns.wide : columns.base);
   const style = gap !== undefined ? ({ '--grid-gap': `${gap}px` } as CSSProperties) : undefined;
 
   return (

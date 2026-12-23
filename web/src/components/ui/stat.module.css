@@ -39,3 +39,11 @@
 .stat {
   height: 100%;
 }
+
+/* Phone: stats sit two to a row, so big figures step down a size instead of truncating. */
+@media (max-width: 767px) {
+  .stat .value {
+    font-size: 22px;
+    line-height: 28px;
+  }
+}

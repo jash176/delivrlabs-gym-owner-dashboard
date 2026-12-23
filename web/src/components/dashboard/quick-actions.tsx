@@ -48,7 +48,7 @@ export function QuickActions() {
       <h2 className="eyebrow" id="qa-title">
         Quick actions
       </h2>
-      <AdaptiveGrid items={items} columns={{ base: items.length > 4 ? 3 : 2, wide: items.length > 4 ? 3 : Math.max(items.length, 1) }} gap={12} />
+      <AdaptiveGrid items={items} columns={{ phone: 2, base: items.length > 4 ? 3 : 2, wide: items.length > 4 ? 3 : Math.max(items.length, 1) }} gap={12} />
     </section>
   );
 }

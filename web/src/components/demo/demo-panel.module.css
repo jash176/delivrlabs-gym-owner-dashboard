@@ -59,3 +59,12 @@
   border: 1px solid var(--color-border);
   background: var(--color-bg);
 }
+
+/* Phone: keep the demo button out of the reading column's left edge. */
+@media (max-width: 767px) {
+  .fab {
+    left: auto;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}

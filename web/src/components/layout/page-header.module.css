@@ -44,3 +44,19 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Phone: two stats per row; an odd first stat spans the full row so there's no orphan. */
+@media (max-width: 767px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .stats[data-count='1'] > *,
+  .stats[data-count='3'] > :first-child,
+  .stats[data-count='5'] > :first-child {
+    grid-column: 1 / -1;
+  }
+  .header {
+    align-items: stretch;
+  }
+}
