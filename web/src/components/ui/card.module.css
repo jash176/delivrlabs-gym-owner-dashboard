@@ -1,0 +1,70 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  gap: var(--space-md);
+}
+.flush {
+  padding: 0;
+}
+.compact {
+  padding: var(--space-md);
+}
+
+.link {
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+.link:hover {
+  border-color: color-mix(in srgb, var(--color-text) 20%, var(--color-border));
+  box-shadow: var(--shadow-raised);
+}
+.link:active {
+  transform: translateY(1px);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.headText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.title {
+  font-size: var(--type-body);
+  line-height: 22px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+.subtitle {
+  font-size: var(--type-label);
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex-shrink: 0;
+}
+.footer {
+  margin-top: auto;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}

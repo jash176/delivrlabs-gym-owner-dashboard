@@ -1,0 +1,48 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.search {
+  width: min(320px, 100%);
+}
+.right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+.skeletonRow {
+  display: grid;
+  grid-template-columns: 2.2fr 1fr 1fr 1fr 1fr;
+  gap: 24px;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+.skeletonRow:last-child {
+  border-bottom: 0;
+}
+.skeletonName {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.skeletonWrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+.skeletonHead {
+  height: 40px;
+  background: var(--color-surface-raised);
+  border-bottom: 1px solid var(--color-border);
+}

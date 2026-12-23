@@ -1,0 +1,170 @@
+.chart {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+/* Absolutely positioned so a stale measured width can never hold its container open. */
+.svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  overflow: visible;
+}
+.axisLabel {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-body);
+}
+.axisLabelActive {
+  fill: var(--color-text);
+  font-weight: 700;
+}
+.valueLabel {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-body);
+}
+.valueLabelActive {
+  fill: var(--color-brand-text);
+  font-weight: 700;
+}
+.grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.bar {
+  fill: color-mix(in srgb, var(--color-text-muted) 38%, var(--color-surface));
+  transition: fill var(--motion-fast) var(--ease-out);
+}
+.barActive {
+  fill: var(--color-graphic);
+}
+.line {
+  fill: none;
+  stroke: var(--color-graphic);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.area {
+  fill: var(--color-graphic);
+  opacity: 0.14;
+}
+.dot {
+  fill: var(--color-surface);
+  stroke: var(--color-graphic);
+  stroke-width: 2;
+}
+.ringTrack {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+.ringFill {
+  fill: none;
+  stroke: var(--color-graphic);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 700ms var(--ease-out);
+}
+.ringCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+}
+.meter {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  overflow: hidden;
+}
+.meterFill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-graphic);
+  transition: width 700ms var(--ease-out);
+}
+
+/* On a brand-filled surface (the hero card) everything draws in onPrimary. */
+.onBrand .line {
+  stroke: var(--color-on-primary);
+}
+.onBrand .area {
+  fill: var(--color-on-primary);
+  opacity: 0.16;
+}
+.onBrand .dot {
+  fill: var(--color-primary);
+  stroke: var(--color-on-primary);
+}
+
+.heatmap {
+  display: grid;
+  gap: 3px;
+  align-items: center;
+}
+.heatCell {
+  height: 18px;
+  border-radius: 3px;
+  background: var(--color-graphic);
+}
+.heatEmpty {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.heatRowLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  padding-right: 6px;
+  white-space: nowrap;
+}
+.heatColLabel {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+.legendSwatch {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--color-graphic);
+}
+
+.calendar {
+  display: grid;
+  gap: 4px;
+  align-items: center;
+}
+.calOn,
+.calEmpty,
+.calOff {
+  display: inline-block;
+  aspect-ratio: 1;
+  max-height: 22px;
+  border-radius: 4px;
+}
+.calOn {
+  background: var(--color-graphic);
+}
+.calEmpty {
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+}
+.calOff {
+  background: transparent;
+}
