@@ -1,0 +1,49 @@
+.up {
+  color: var(--status-success-fg);
+  font-weight: 600;
+}
+.down {
+  color: var(--status-danger-fg);
+  font-weight: 600;
+}
+.split {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.splitRow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--type-label);
+}
+.splitLabel {
+  font-weight: 650;
+}
+.splitBar {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  overflow: hidden;
+}
+.splitBar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-graphic);
+}
+.splitValue {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.tables {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+.rowActions {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: flex-end;
+}

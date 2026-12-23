@@ -1,0 +1,127 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.member {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+.memberRight {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.owes {
+  font-size: var(--type-label);
+  font-weight: 700;
+  color: var(--status-danger-fg);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.preview {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-muted);
+  color: var(--color-brand-text);
+  font-size: var(--type-body-sm);
+}
+.info {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+  font-size: var(--type-body-sm);
+  font-weight: 600;
+}
+.lines {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border);
+}
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--type-body-sm);
+}
+.line dt {
+  display: flex;
+  flex-direction: column;
+}
+.line dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sub {
+  font-size: var(--type-label-sm);
+  color: var(--color-text-muted);
+}
+.total {
+  font-weight: 700;
+  font-size: var(--type-body);
+}
+.err {
+  font-size: var(--type-body-sm);
+  color: var(--status-danger-fg);
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+.done {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.doneIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+}
+.doneActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.credits {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.credits legend {
+  padding: 0 4px;
+}

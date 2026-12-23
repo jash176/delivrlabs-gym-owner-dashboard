@@ -1,0 +1,13 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--grid-gap, var(--gutter));
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cell > * {
+  flex: 1;
+}

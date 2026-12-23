@@ -1,0 +1,36 @@
+.member {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sub {
+  font-size: var(--type-label-sm);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.due {
+  font-weight: 650;
+  color: var(--status-danger-fg);
+  font-variant-numeric: tabular-nums;
+}
+.money {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.up {
+  color: var(--status-success-fg);
+  font-weight: 600;
+}
+.down {
+  color: var(--status-danger-fg);
+  font-weight: 600;
+}

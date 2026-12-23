@@ -1,0 +1,18 @@
+/* Pages members and leads see (no admin chrome). */
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 32px 16px 48px;
+  background: var(--color-bg);
+}
+.card {
+  width: 100%;
+  max-width: 560px;
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}

@@ -1,0 +1,255 @@
+/*
+ * Global foundations. Every colour, radius and the display font come from CSS
+ * custom properties written at runtime by <ThemeProvider> (see app/theme-vars.ts).
+ * The fallbacks here only matter for the first paint before the provider mounts.
+ */
+:root {
+  --color-bg: #f6f6f4;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-border: #e3e3df;
+  --color-text: #141517;
+  --color-text-muted: #5d6168;
+  --color-focus: #141517;
+
+  --font-body: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: var(--font-body);
+
+  /* Type scale: display 40/34/28 · title 22/18 · body 16/14 · label 13/12 */
+  --type-display1: 40px;
+  --type-display2: 34px;
+  --type-display3: 28px;
+  --type-title1: 22px;
+  --type-title2: 18px;
+  --type-body: 16px;
+  --type-body-sm: 14px;
+  --type-label: 13px;
+  --type-label-sm: 12px;
+
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px -12px rgb(0 0 0 / 0.18);
+  --shadow-overlay: 0 24px 64px -16px rgb(0 0 0 / 0.35);
+
+  --sidebar-width: 240px;
+  --sidebar-collapsed: 68px;
+  --topbar-height: 64px;
+  --content-max: 1440px;
+  --gutter: 24px;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--type-body);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  transition: background-color var(--motion-base) var(--ease-out);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+::selection {
+  background: var(--color-primary-muted);
+  color: var(--color-text);
+}
+
+/* One focus treatment everywhere: a 2px ring in the gym's accessible brand colour. */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Typography utilities ---------- */
+.display1,
+.display2,
+.display3 {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-display-weight, 700);
+  letter-spacing: var(--font-display-tracking, -0.01em);
+}
+.display1 {
+  font-size: var(--type-display1);
+  line-height: 46px;
+}
+.display2 {
+  font-size: var(--type-display2);
+  line-height: 40px;
+}
+.display3 {
+  font-size: var(--type-display3);
+  line-height: 34px;
+}
+.title1 {
+  font-size: var(--type-title1);
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.title2 {
+  font-size: var(--type-title2);
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.body {
+  font-size: var(--type-body);
+  line-height: 22px;
+}
+.bodySm {
+  font-size: var(--type-body-sm);
+  line-height: 20px;
+}
+.label {
+  font-size: var(--type-label);
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.labelSm {
+  font-size: var(--type-label-sm);
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.eyebrow {
+  font-size: var(--type-label-sm);
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.muted {
+  color: var(--color-text-muted);
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.srOnly {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skipLink {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skipLink:focus-visible {
+  transform: none;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fadeIn {
+  animation: fade-up 360ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Printing (receipts): only the page content, no app chrome. */
+@media print {
+  .printHide,
+  [data-demo-fab] {
+    display: none !important;
+  }
+  [data-shell] {
+    display: block !important;
+  }
+  html,
+  body,
+  #root,
+  main {
+    background: #fff !important;
+  }
+}

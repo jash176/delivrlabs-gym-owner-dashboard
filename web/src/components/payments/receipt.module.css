@@ -1,0 +1,170 @@
+.doc {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 720px;
+  width: 100%;
+  padding: 32px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  position: relative;
+}
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.gym {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.gymText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--type-label);
+  color: var(--color-text-muted);
+}
+.gymName {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 20px;
+  color: var(--color-text);
+}
+.meta {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--type-label);
+  color: var(--color-text-muted);
+}
+.title {
+  font-size: var(--type-label-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.number {
+  font-size: var(--type-title2);
+  font-weight: 700;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.billTo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  font-size: var(--type-body-sm);
+}
+.billTo dt {
+  font-size: var(--type-label-sm);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.billTo dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+.lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--type-body-sm);
+}
+.lines th {
+  text-align: left;
+  font-size: var(--type-label-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-muted);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.lines td {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+.amount,
+.lines th.amount {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.sub {
+  display: block;
+  font-size: var(--type-label-sm);
+  color: var(--color-text-muted);
+}
+.totals {
+  margin-left: auto;
+  width: min(300px, 100%);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+  font-size: var(--type-body-sm);
+}
+.totals dt {
+  color: var(--color-text-muted);
+}
+.totals dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.grand {
+  font-size: var(--type-title2);
+  font-weight: 700;
+  color: var(--color-text) !important;
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--type-label);
+  color: var(--color-text-muted);
+}
+.void {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-14deg);
+  padding: 6px 24px;
+  border: 4px solid var(--status-danger-fg);
+  border-radius: 12px;
+  color: var(--status-danger-fg);
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.voided .lines,
+.voided .totals {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+/* Always print on white, whatever the screen theme (tokens are redefined on the receipt itself). */
+@media print {
+  .doc {
+    --color-text: #111111;
+    --color-text-muted: #555555;
+    --color-border: #d9d9d9;
+    --color-surface: #ffffff;
+    background: #ffffff;
+    color: #111111;
+    border: 0;
+    padding: 0;
+    max-width: none;
+  }
+}
