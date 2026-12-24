@@ -1568,6 +1568,7 @@ export type Database = {
       check_in: { Args: { p_member_id: string }; Returns: Json }
       create_event: { Args: { p: Json; p_gym_id: string }; Returns: string }
       create_inquiry: { Args: { p: Json; p_gym_id: string }; Returns: string }
+      delete_unclaimed_user: { Args: { p_user_id: string }; Returns: boolean }
       financial_year: { Args: { p_on: string }; Returns: string }
       get_lead_form: { Args: { p_slug: string }; Returns: Json }
       get_public_receipt: { Args: { p_token: string }; Returns: Json }

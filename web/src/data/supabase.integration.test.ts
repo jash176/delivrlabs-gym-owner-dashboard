@@ -193,3 +193,16 @@ describe('owner-only decisions and limits', () => {
     expect(after).toEqual({ start_on: m.start_on, end_on: m.end_on });
   });
 });
+
+describe('invites and existing accounts', () => {
+  it('only an account with no gym or admin role can be replaced, atomically', async () => {
+    const { data: created } = await service.auth.admin.createUser({ email: `unclaimed+${Date.now()}@example.test`, password: crypto.randomUUID(), email_confirm: true });
+    const unclaimed = created.user!.id;
+    expect((await service.rpc('delete_unclaimed_user', { p_user_id: unclaimed })).data).toBe(true);
+    expect((await service.auth.admin.getUserById(unclaimed)).data.user).toBeNull();
+    const deskId = (await desk.auth.getUser()).data.user!.id;
+    expect((await service.rpc('delete_unclaimed_user', { p_user_id: deskId })).data).toBe(false);
+    expect((await service.auth.admin.getUserById(deskId)).data.user?.id).toBe(deskId);
+    expect((await owner.rpc('delete_unclaimed_user', { p_user_id: deskId })).error?.message).toMatch(/permission denied/);
+  });
+});

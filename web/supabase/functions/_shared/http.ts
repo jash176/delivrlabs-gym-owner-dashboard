@@ -72,15 +72,10 @@ export async function inviteUser(admin: SupabaseClient, email: string, fullName:
     // An account that belongs to no gym and isn't a platform admin may have been registered by
     // someone else ahead of the invite. Replace it with a fresh invite, so only the mailbox owner
     // can set the password; nothing is lost because it has no memberships.
-    const [{ count: staffRows }, { count: adminRows }] = await Promise.all([
-      admin.from('gym_staff').select('user_id', { count: 'exact', head: true }).eq('user_id', existingId),
-      admin.from('platform_admins').select('user_id', { count: 'exact', head: true }).eq('user_id', existingId),
-    ]);
-    if (!staffRows && !adminRows) {
-      const { error: delError } = await admin.auth.admin.deleteUser(existingId as string);
-      if (delError) throw new Error(delError.message);
-      return inviteUser(admin, email, fullName, redirectTo);
-    }
+    // The check and the delete happen in one SQL statement; any error stops the invite.
+    const { data: deleted, error: delError } = await admin.rpc('delete_unclaimed_user', { p_user_id: existingId });
+    if (delError) throw new Error(delError.message);
+    if (deleted === true) return inviteUser(admin, email, fullName, redirectTo);
     const { error } = await admin.auth.resetPasswordForEmail(clean, { redirectTo });
     if (error) throw new Error(`Couldn’t email ${clean}: ${error.message}`);
     return { userId: existingId as string, sent: 'reset' };
