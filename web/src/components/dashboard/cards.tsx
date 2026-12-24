@@ -15,7 +15,7 @@ import { CountUp } from '@/components/ui/count-up';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Pill } from '@/components/ui/pill';
 import { useFeature } from '@/features/use-feature';
-import type { AdminDashboard } from '@/hooks/use-data';
+import { useLogReminder, type AdminDashboard } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import { useWide } from '@/hooks/use-media-query';
 
@@ -93,6 +93,7 @@ export function RenewalsCard({ d }: { d: AdminDashboard }) {
   const fmt = useFormat();
   const reminders = useFeature('owner_reminders');
   const [sent, setSent] = useState<Set<string>>(() => new Set());
+  const log = useLogReminder();
   const [announce, setAnnounce] = useState('');
 
   return (
@@ -128,8 +129,8 @@ export function RenewalsCard({ d }: { d: AdminDashboard }) {
                     disabled={done}
                     aria-label={done ? `Reminder sent to ${m.firstName}` : `Remind ${m.firstName}`}
                     onClick={() => {
-                      // TODO: POST /reminders once the API exists.
                       setSent((s) => new Set(s).add(m.id));
+                      log.mutate({ memberId: m.id, kind: 'renewal' });
                       setAnnounce(`Renewal reminder queued for ${m.name}.`);
                     }}>
                     {done ? 'Sent' : 'Remind'}

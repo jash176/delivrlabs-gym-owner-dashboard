@@ -17,5 +17,6 @@ export default defineConfig({
     allowedHosts: ['.localhost'],
   },
   css: { modules: { localsConvention: 'camelCaseOnly' } },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  // Unit and service tests always run on the mock source, whatever .env.local says.
+  test: { environment: 'node', include: ['src/**/*.test.ts'], exclude: ['src/**/*.integration.test.ts'], env: { VITE_DATA_SOURCE: 'mock' } },
 });

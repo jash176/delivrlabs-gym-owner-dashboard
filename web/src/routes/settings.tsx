@@ -1,11 +1,14 @@
-import { AtSign, Info, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { AtSign, Info, Mail, MapPin, MessageCircle, Phone, UserPlus } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 
 import { useGym } from '@/app/config-context';
 import { PageHeader, PageStack } from '@/components/layout/page-header';
 import { Monogram } from '@/components/ui/avatar';
 import { Card, CardHeader } from '@/components/ui/card';
 import { PlanSummary } from '@/features/plan-summary';
-import { useOwnerProfile, useReceiptSettings } from '@/hooks/use-data';
+import { useInviteFrontDesk, useOwnerProfile, useReceiptSettings, useStaff } from '@/hooks/use-data';
+import { Button } from '@/components/ui/button';
+import { TextField } from '@/components/ui/inputs';
 import { useTheme } from '@/app/theme-provider';
 
 import styles from './settings.module.css';
@@ -64,6 +67,7 @@ export function SettingsPage() {
               <Fact label="Email" value={owner.email} wide />
             </dl>
           </Card>
+          <StaffCard />
         </div>
         <div className={styles.stack}>
           <Card aria-labelledby="set-plan">
@@ -88,6 +92,58 @@ export function SettingsPage() {
         </div>
       </div>
     </PageStack>
+  );
+}
+
+/** Owner adds front-desk staff: they get an email to set a password, then see members, payments and check-ins. */
+function StaffCard() {
+  const staff = useStaff();
+  const invite = useInviteFrontDesk();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState<string | null>(null);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) || invite.isPending) return;
+    invite.mutate(
+      { name, email },
+      {
+        onSuccess: () => {
+          setSent(email.trim());
+          setName('');
+          setEmail('');
+        },
+      },
+    );
+  };
+  return (
+    <Card aria-labelledby="set-staff">
+      <CardHeader id="set-staff" title="Staff" subtitle="Front desk can take payments and check members in; they can’t open settings or revenue analytics." />
+      <dl className={styles.facts}>
+        {(staff.data ?? []).map((s) => (
+          <Fact key={s.userId} label={s.role === 'owner' ? 'Owner' : 'Front desk'} value={s.name ? `${s.name} · ${s.email}` : s.email} wide />
+        ))}
+      </dl>
+      <form onSubmit={submit} noValidate style={{ display: 'grid', gap: 10, marginTop: 14 }}>
+        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+        <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        {invite.isError ? (
+          <p role="alert" className="bodySm" style={{ color: 'var(--status-danger-fg)' }}>
+            {invite.error instanceof Error ? invite.error.message : 'Couldn’t send the invite.'}
+          </p>
+        ) : null}
+        {sent ? (
+          <p role="status" className="bodySm muted">
+            Invite sent to {sent}.
+          </p>
+        ) : null}
+        <div>
+          <Button type="submit" icon={UserPlus} disabled={invite.isPending || !email.includes('@')}>
+            {invite.isPending ? 'Sending…' : 'Add front-desk staff'}
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 

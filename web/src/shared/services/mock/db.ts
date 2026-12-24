@@ -8,17 +8,42 @@ import { parseISODate, toISODate } from '@shared/lib/format';
 import { FIRST_NAMES_F, FIRST_NAMES_M, LAST_NAMES } from './names';
 import { createRng, hashString } from './rng';
 
-export type MembershipPlanId = 'monthly' | 'quarterly' | 'half_yearly' | 'annual';
+/** The four plans every demo gym sells. Real gyms load their own from `membership_plans`. */
+export type DemoPlanId = 'monthly' | 'quarterly' | 'half_yearly' | 'annual';
+/** A plan id: a demo id above, or a database id. */
+export type MembershipPlanId = string;
+export type MembershipPlan = { id: MembershipPlanId; name: string; months: number; price: number };
 
-export const MEMBERSHIP_PLANS: Record<MembershipPlanId, { name: string; months: number; price: number }> = {
+export const MEMBERSHIP_PLANS: Record<DemoPlanId, { name: string; months: number; price: number }> = {
   monthly: { name: 'Monthly', months: 1, price: 1500 },
   quarterly: { name: 'Quarterly', months: 3, price: 4000 },
   half_yearly: { name: 'Half-yearly', months: 6, price: 7500 },
   annual: { name: 'Annual', months: 12, price: 15000 },
 };
 
+/**
+ * Plans loaded from the backend, by id. Ids are globally unique (uuids), so one registry serves
+ * every gym. Looked up through `planOf`, which falls back to the demo plans.
+ */
+const planRegistry = new Map<string, MembershipPlan>();
+
+export function registerPlans(plans: MembershipPlan[]) {
+  for (const p of plans) planRegistry.set(p.id, p);
+}
+
+export function planOf(id: MembershipPlanId): MembershipPlan {
+  const p = planRegistry.get(id);
+  if (p) return p;
+  const demo = MEMBERSHIP_PLANS[id as DemoPlanId];
+  return demo ? { id, ...demo } : { id, name: 'Membership', months: 1, price: 0 };
+}
+
 export type MemberRow = {
   id: string;
+  /** Display code (M042) when the backend assigns one; demo members show their id. */
+  code?: string;
+  /** Stored referral code (backend); the demo derives it from the id. */
+  referralCode?: string;
   firstName: string;
   lastName: string;
   gender: 'M' | 'F';
@@ -44,7 +69,7 @@ export type PaymentRow = {
   method: 'UPI' | 'Cash' | 'Card';
 };
 
-export type AttendanceRow = { memberId: string; date: string; hour: number };
+export type AttendanceRow = { memberId: string; date: string; hour: number; source?: 'desk' | 'import' };
 
 export type InquiryRow = {
   id: string;
@@ -90,6 +115,8 @@ export type MockDb = {
   reminders: ReminderRow[];
   /** The member the CLIENT role is signed in as. */
   meId: string;
+  /** The gym's plans when loaded from the backend (demo gyms use MEMBERSHIP_PLANS). */
+  plans?: MembershipPlan[];
 };
 
 const DAY = 86_400_000;
@@ -132,7 +159,7 @@ const HOSTS = ['Coach Vikram', 'Coach Meera', 'Coach Arjun', 'Coach Tara', 'Coac
 const INTERESTS = ['Weight loss', 'Strength', 'Yoga', 'Personal training', 'General fitness', 'Group classes'] as const;
 const SOURCES: InquiryRow['source'][] = ['Walk-in', 'Instagram', 'Referral', 'Google', 'WhatsApp'];
 
-function weightedPlan(r: number): MembershipPlanId {
+function weightedPlan(r: number): DemoPlanId {
   if (r < 0.4) return 'monthly';
   if (r < 0.7) return 'quarterly';
   if (r < 0.85) return 'half_yearly';
@@ -298,7 +325,18 @@ function buildDb(gymId: string, todayDate: Date): MockDb {
 
 const dbs = new Map<string, MockDb>();
 
+/** Lets the app serve a database-backed snapshot through the same `getDb` every service uses. */
+let provider: ((gymId: string) => MockDb | undefined) | null = null;
+export function setDbProvider(fn: ((gymId: string) => MockDb | undefined) | null) {
+  provider = fn;
+}
+
 export function getDb(gymId: string): MockDb {
+  if (provider) {
+    const loaded = provider(gymId);
+    if (loaded) return loaded;
+    throw new Error(`Data for "${gymId}" is not loaded yet`);
+  }
   const todayDate = startOfToday();
   const key = `${gymId}:${iso(todayDate)}`;
   let db = dbs.get(key);

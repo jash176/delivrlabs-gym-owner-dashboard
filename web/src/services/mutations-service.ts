@@ -3,9 +3,12 @@
  * every total and list. They last until the page reloads. TODO: replace each with its API call;
  * the hooks that wrap them already invalidate the cache the right way.
  */
+import * as remote from '@/data/remote-writes';
+import { markSnapshotStale, ready } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
 import type { GymId } from '@shared/config/gym-config.types';
 import { daysBetween, memberStatus } from '@shared/services/derive';
-import { getDb, MEMBERSHIP_PLANS, type AttendanceRow, type MemberRow, type MembershipPlanId } from '@shared/services/mock/db';
+import { getDb, MEMBERSHIP_PLANS, planOf, type AttendanceRow, type MemberRow, type MembershipPlan, type MembershipPlanId } from '@shared/services/mock/db';
 import { latency } from '@shared/services/network';
 import type { MemberStatus } from '@shared/services/types';
 import { toISODate } from '@shared/lib/format';
@@ -17,12 +20,21 @@ import { memberBalance } from './balances';
 import { applyPayment } from './payments-service';
 import { validateOfferUse } from './offers-service';
 import { referralOnJoin } from './referrals-service';
-import type { PayMethod } from './store';
+import { getStore, type PayMethod } from './store';
 import { shiftISO, visitsByMember } from './member-stats';
 
 export type { PayMethod } from './store';
 
-export const PLAN_OPTIONS = (Object.keys(MEMBERSHIP_PLANS) as MembershipPlanId[]).map((id) => ({ id, ...MEMBERSHIP_PLANS[id] }));
+export type PlanOption = MembershipPlan;
+
+/** The demo's plans (mock data). Real gyms sell their own: see `getPlanOptions`. */
+export const PLAN_OPTIONS: PlanOption[] = (Object.keys(MEMBERSHIP_PLANS) as MembershipPlanId[]).map((id) => planOf(id));
+
+/** Plans on sale at this gym, in display order. */
+export async function getPlanOptions(gymId: GymId): Promise<PlanOption[]> {
+  await ready(gymId);
+  return getStore(gymId).planOptions ?? PLAN_OPTIONS;
+}
 
 export type AddMemberInput = {
   firstName: string;
@@ -43,16 +55,23 @@ export type AddMemberInput = {
   offerId?: string | null;
 };
 
-const termDays = (planId: MembershipPlanId) => MEMBERSHIP_PLANS[planId].months * 30;
+const termDays = (planId: MembershipPlanId) => planOf(planId).months * 30;
+
 
 /**
  * Adds the member with nothing paid, then runs the first payment through the same
  * path as Take payment, so they get a receipt and their dues are right.
  */
 export async function addMember(gymId: GymId, input: AddMemberInput): Promise<{ id: string; receiptId: string | null }> {
+  if (isSupabase()) {
+    // The server adds the member and runs the first payment through the same quote, in one transaction.
+    const r = await remote.recordPayment(gymId, 'add', input);
+    markSnapshotStale(gymId);
+    return { id: r.memberId, receiptId: r.receiptId };
+  }
   await latency(350);
   const db = getDb(gymId);
-  const plan = { id: input.planId, ...MEMBERSHIP_PLANS[input.planId] };
+  const plan = planOf(input.planId);
   const offer = input.offerId ? validateOfferUse(gymId, input.offerId, { planId: input.planId, kind: 'new' }) : null;
   const adj = offer ? offerAdjustment(offer, plan.price) : { discounts: [], extraDays: [] };
   const id = `m${String(db.members.length + 1).padStart(3, '0')}`;
@@ -112,6 +131,7 @@ const sources = new WeakMap<AttendanceRow, 'desk'>();
 export const CHECKIN_COOLDOWN_HOURS = 2;
 
 export async function getCheckInData(gymId: GymId): Promise<CheckInData> {
+  await ready(gymId);
   await latency(250);
   const db = getDb(gymId);
   const names = new Map(db.members.map((m) => [m.id, `${m.firstName} ${m.lastName}`]));
@@ -124,7 +144,7 @@ export async function getCheckInData(gymId: GymId): Promise<CheckInData> {
       id: m.id,
       name: `${m.firstName} ${m.lastName}`,
       phone: m.phone,
-      planName: MEMBERSHIP_PLANS[m.planId].name,
+      planName: planOf(m.planId).name,
       status: memberStatus(m, db.today),
       daysLeft: daysBetween(db.today, m.endOn),
       amountDue: memberBalance(db, m),
@@ -135,7 +155,7 @@ export async function getCheckInData(gymId: GymId): Promise<CheckInData> {
     .reverse()
     .sort((a, b) => b.hour - a.hour)
     .slice(0, 6)
-    .map((a) => ({ memberId: a.memberId, name: names.get(a.memberId) ?? 'Unknown', hour: a.hour, source: sources.has(a) ? ('desk' as const) : ('imported' as const) }));
+    .map((a) => ({ memberId: a.memberId, name: names.get(a.memberId) ?? 'Unknown', hour: a.hour, source: a.source === 'desk' || sources.has(a) ? ('desk' as const) : ('imported' as const) }));
   return { today: db.today, members, recent, total: todays.length };
 }
 
@@ -143,6 +163,12 @@ export type CheckInResult = { ok: true; hour: number } | { ok: false; reason: 'r
 
 /** Records a front-desk check-in unless the same member already checked in within the cooldown. */
 export async function checkInMember(gymId: GymId, memberId: string): Promise<CheckInResult> {
+  if (isSupabase()) {
+    // The database enforces the cooldown (2 hours since the last check-in).
+    const r = await remote.checkIn(memberId);
+    markSnapshotStale(gymId);
+    return r;
+  }
   await latency(250);
   const db = getDb(gymId);
   const hour = new Date().getHours();

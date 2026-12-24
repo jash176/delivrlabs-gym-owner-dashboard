@@ -13,7 +13,7 @@ import { Pill, type Tone } from '@/components/ui/pill';
 import { Stat } from '@/components/ui/stat';
 import { rowLinkClass, type Column } from '@/components/ui/table';
 import { ViewTabs } from '@/components/ui/tabs';
-import { useReminders, type QueueItem, type ReminderKind, type ReminderLogItem } from '@/hooks/use-data';
+import { useLogReminder, useReminders, type QueueItem, type ReminderKind, type ReminderLogItem } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import cell from '@/routes/table-cells.module.css';
 
@@ -32,6 +32,7 @@ export function RemindersPage() {
   const [params] = useSearchParams();
   const tab: Tab = params.get('tab') === 'history' ? 'history' : 'queue';
   const [sent, setSent] = useState<Set<string>>(() => new Set());
+  const log = useLogReminder();
   const fmt = useFormat();
 
   if (q.status === 'error')
@@ -44,7 +45,11 @@ export function RemindersPage() {
 
   const { queue, history } = q.data;
   const pending = queue.filter((i) => !sent.has(i.id));
-  const send = (id: string) => setSent((s) => new Set(s).add(id)); // TODO: POST /reminders
+  const send = (id: string) => {
+    setSent((s) => new Set(s).add(id));
+    const item = queue.find((i) => i.id === id);
+    if (item) log.mutate({ memberId: item.memberId, kind: item.kind });
+  };
 
   return (
     <PageStack className="fadeIn">

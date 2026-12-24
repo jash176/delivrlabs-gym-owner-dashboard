@@ -3,3 +3,6 @@ dist
 screenshots
 *.local
 .vitest
+.vercel
+.env*
+!.env.example

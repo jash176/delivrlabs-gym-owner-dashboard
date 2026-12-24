@@ -13,7 +13,7 @@ import { Pill } from '@/components/ui/pill';
 import { Stat } from '@/components/ui/stat';
 import { type Column } from '@/components/ui/table';
 import { useFeature } from '@/features/use-feature';
-import { useRenewals, type MemberListItem } from '@/hooks/use-data';
+import { useLogReminder, useRenewals, type MemberListItem } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import { termLabel } from '@/lib/labels';
 import { MemberCell } from '@/routes/members';
@@ -39,6 +39,7 @@ export function RenewalsPage() {
   const fmt = useFormat();
   const reminders = useFeature('owner_reminders');
   const [sent, setSent] = useState<Set<string>>(() => new Set());
+  const log = useLogReminder();
   const [renewing, setRenewing] = useState<string | null>(null);
 
   if (q.status === 'error')
@@ -110,7 +111,10 @@ export function RenewalsPage() {
                 icon={done ? Check : BellRing}
                 disabled={done}
                 aria-label={done ? `Reminder sent to ${m.firstName}` : `Remind ${m.firstName}`}
-                onClick={() => setSent((s) => new Set(s).add(m.id)) /* TODO: POST /reminders */}>
+                onClick={() => {
+                  setSent((s) => new Set(s).add(m.id));
+                  log.mutate({ memberId: m.id, kind: 'renewal' });
+                }}>
                 {done ? 'Sent' : 'Remind'}
               </Button>
             ) : null}

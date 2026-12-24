@@ -8,14 +8,14 @@ import { MemberSelect } from '@/components/members/member-select';
 import { SegmentedControl, SelectField, TextField } from '@/components/ui/inputs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFeature } from '@/features/use-feature';
-import { PLAN_OPTIONS, useAddMember, useInquiry, useMemberIndex, useOffers, type PayMethod } from '@/hooks/use-data';
+import { usePlans, useAddMember, useInquiry, useMemberIndex, useOffers, type PayMethod, type PlanOption } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import { addDaysISO, todayISO } from '@/lib/dates';
 import { checkOffer, offerAdjustment, offerValueText } from '@/lib/offers';
 
 import styles from './forms.module.css';
 
-type Plan = (typeof PLAN_OPTIONS)[number]['id'];
+type Plan = PlanOption;
 
 const methodOptions = [
   { value: 'UPI', label: 'UPI' },
@@ -30,7 +30,8 @@ export function NewMemberPage() {
   const [params] = useSearchParams();
   const fromInquiry = params.get('fromInquiry');
   const q = useInquiry(fromInquiry ?? '');
-  if (fromInquiry && q.status === 'loading')
+  const plans = usePlans();
+  if ((fromInquiry && q.status === 'loading') || !plans.data)
     return (
       <PageStack>
         <span className="srOnly" role="status">
@@ -49,10 +50,10 @@ export function NewMemberPage() {
     fromInquiryId: item?.id ?? null,
     fromName: item?.name ?? null,
   };
-  return <NewMemberForm key={prefill.fromInquiryId ?? 'new'} prefill={prefill} />;
+  return <NewMemberForm key={prefill.fromInquiryId ?? 'new'} prefill={prefill} plans={plans.data} />;
 }
 
-function NewMemberForm({ prefill }: { prefill: Prefill }) {
+function NewMemberForm({ prefill, plans }: { prefill: Prefill; plans: Plan[] }) {
   const fmt = useFormat();
   const referrals = useFeature('owner_referrals');
   const [referrerId, setReferrerId] = useState(prefill.referrerId);
@@ -61,13 +62,13 @@ function NewMemberForm({ prefill }: { prefill: Prefill }) {
   const navigate = useNavigate();
   const index = useMemberIndex();
   const add = useAddMember();
-  const [f, setF] = useState({ firstName: prefill.firstName, lastName: prefill.lastName, gender: 'F', phone: prefill.phone, birthday: '', planId: 'monthly' as Plan, startOn: todayISO() });
+  const [f, setF] = useState({ firstName: prefill.firstName, lastName: prefill.lastName, gender: 'F', phone: prefill.phone, birthday: '', planId: plans[0]?.id ?? '', startOn: todayISO() });
   const [paid, setPaid] = useState<string | null>(null);
   const [method, setMethod] = useState<PayMethod>('UPI');
   const [submitted, setSubmitted] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
 
-  const plan = PLAN_OPTIONS.find((p) => p.id === f.planId)!;
+  const plan = plans.find((p) => p.id === f.planId) ?? plans[0];
   const eligibleOffers = (offersQ.data?.rows ?? []).filter((o) => checkOffer(o, { today: todayISO(), planId: plan.id, kind: 'new', redemptions: o.redeemed }).ok);
   const offer = eligibleOffers.find((o) => o.id === offerId) ?? null;
   const adj = offer ? offerAdjustment(offer, plan.price) : { discounts: [], extraDays: [] };
@@ -154,7 +155,7 @@ function NewMemberForm({ prefill }: { prefill: Prefill }) {
               set('planId')(v);
               setPaid(null);
             }}
-            options={PLAN_OPTIONS.map((p) => ({ value: p.id, label: `${p.name} · ${fmt.money(p.price)}` }))}
+            options={plans.map((p) => ({ value: p.id, label: `${p.name} · ${fmt.money(p.price)}` }))}
             hint={`Runs until ${fmt.date(addDaysISO(f.startOn || todayISO(), plan.months * 30 + bonusDays))}${bonusDays ? ` (includes ${bonusDays} bonus days)` : ''}`}
           />
           {eligibleOffers.length ? (

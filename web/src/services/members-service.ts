@@ -1,7 +1,8 @@
+import { ready } from '@/data/snapshot';
 import type { GymId } from '@shared/config/gym-config.types';
 import { parseISODate } from '@shared/lib/format';
 import { daysToBirthday } from '@shared/services/derive';
-import { getDb, MEMBERSHIP_PLANS } from '@shared/services/mock/db';
+import { getDb, planOf } from '@shared/services/mock/db';
 import { latency } from '@shared/services/network';
 
 import { toListItem, type MemberListItem } from './member-stats';
@@ -35,12 +36,14 @@ export type MemberDetail = MemberListItem & {
 
 /** Every member (including lapsed) for the Members table. Filtering happens in the view. */
 export async function listMemberTable(gymId: GymId): Promise<MemberListItem[]> {
+  await ready(gymId);
   await latency(350);
   const db = getDb(gymId);
   return db.members.map((m) => toListItem(db, m));
 }
 
 export async function getMemberDetail(gymId: GymId, id: string): Promise<MemberDetail | null> {
+  await ready(gymId);
   await latency(300);
   const db = getDb(gymId);
   const m = db.members.find((x) => x.id === id);
@@ -63,7 +66,7 @@ export async function getMemberDetail(gymId: GymId, id: string): Promise<MemberD
       .sort((a, b) => b.paidOn.localeCompare(a.paidOn))
       .map((p) => {
         const r = receiptByPayment.get(p.id);
-        return { id: p.id, memberId: id, memberName: name, amount: p.amount, paidOn: p.paidOn, planName: MEMBERSHIP_PLANS[p.planId].name, method: p.method, receiptId: r?.id, receiptNumber: r?.number };
+        return { id: p.id, memberId: id, memberName: name, amount: p.amount, paidOn: p.paidOn, planName: planOf(p.planId).name, method: p.method, receiptId: r?.id, receiptNumber: r?.number };
       }),
     reminders: db.reminders
       .filter((r) => r.memberId === id)

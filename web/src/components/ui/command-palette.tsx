@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { useNavigate } from 'react-router';
 
 import { NAV_ITEMS, SETTINGS_ITEM } from '@/features/nav';
+import { useAuth } from '@/app/auth-context';
 import { useFeatureAccess } from '@/features/use-feature';
 import { useMemberIndex } from '@/hooks/use-data';
 
@@ -45,11 +46,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const access = useFeatureAccess();
   const members = useMemberIndex();
+  const isOwner = useAuth().role !== 'front_desk';
   const listId = useId();
 
   const options = useMemo<Option[]>(() => {
     const q = query.trim().toLowerCase();
-    const pages = [...NAV_ITEMS, SETTINGS_ITEM]
+    const pages = [...NAV_ITEMS, ...(isOwner ? [SETTINGS_ITEM] : [])]
       .filter((n) => !access(n.feature).hidden)
       .filter((n) => !q || n.label.toLowerCase().includes(q))
       .map<Option>((n) => ({
@@ -82,7 +84,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         trail: <StatusPill status={m.status} />,
       }));
     return q ? [...people, ...pages] : [...pages.slice(0, 4), ...people];
-  }, [query, members.data, access]);
+  }, [query, members.data, access, isOwner]);
 
   const safeActive = Math.min(active, Math.max(0, options.length - 1));
   const go = (o: Option | undefined) => {

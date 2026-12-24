@@ -5,18 +5,18 @@ import { ReceiptDocument } from '@/components/payments/receipt-document';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useReceipt } from '@/hooks/use-data';
+import { usePublicReceipt } from '@/hooks/use-data';
 
 import styles from './public.module.css';
 
 /**
  * The receipt a member opens from WhatsApp: no admin chrome, branded, printable.
- * Demo: data is in-memory, so the link works in the same browser session only.
- * TODO: served by the backend under an unguessable id.
+ * With the database the link carries the receipt's unguessable token and works anywhere, no login;
+ * in the demo it's the receipt id and works in the same browser session only.
  */
 export function PublicReceiptPage() {
   const { id = '' } = useParams();
-  const q = useReceipt(id);
+  const q = usePublicReceipt(id);
   return (
     <main className={styles.page}>
       <h1 className="srOnly">Payment receipt</h1>

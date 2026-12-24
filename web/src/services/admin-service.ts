@@ -2,6 +2,7 @@
  * Web-only additions on top of the shared owner service. Everything is derived
  * through `@shared/services/derive` so totals match the mobile app and every page.
  */
+import { ready } from '@/data/snapshot';
 import type { GymId } from '@shared/config/gym-config.types';
 import { parseISODate, toISODate } from '@shared/lib/format';
 import { daysBetween, renewalsWithin, toEventSummary, toMemberSummary } from '@shared/services/derive';
@@ -39,6 +40,7 @@ export type AdminDashboard = OwnerDashboard & {
 export const HEATMAP_HOURS = Array.from({ length: 16 }, (_, i) => i + 6); // 6:00 → 21:00
 
 export async function getAdminDashboard(gymId: GymId): Promise<AdminDashboard> {
+  await ready(gymId);
   // Pull in any lead-form submissions first so follow-up counts include them.
   syncSubmissions(gymId);
   const base = await getOwnerDashboard(gymId);
@@ -85,6 +87,7 @@ export async function getAdminDashboard(gymId: GymId): Promise<AdminDashboard> {
 
 /** Lightweight index for the ⌘K palette: every member who isn't long lapsed first. */
 export async function getMemberIndex(gymId: GymId): Promise<MemberSummary[]> {
+  await ready(gymId);
   const db = getDb(gymId);
   return db.members
     .map((m) => ({ ...toMemberSummary(m, db.today), amountDue: memberBalance(db, m) }))

@@ -1,7 +1,8 @@
+import { ready } from '@/data/snapshot';
 import type { GymId } from '@shared/config/gym-config.types';
 import { collectedInMonth } from '@shared/lib/finance';
 import { parseISODate, toISODate } from '@shared/lib/format';
-import { getDb, MEMBERSHIP_PLANS } from '@shared/services/mock/db';
+import { getDb, planOf } from '@shared/services/mock/db';
 import { latency } from '@shared/services/network';
 import type { SeriesPoint } from '@shared/services/types';
 
@@ -29,6 +30,7 @@ export type FeesOverview = {
 
 /** Collections and dues in one fetch: the page shows both tabs' counts up front. */
 export async function getFeesOverview(gymId: GymId): Promise<FeesOverview> {
+  await ready(gymId);
   await latency(400);
   const db = getDb(gymId);
   const today = parseISODate(db.today);
@@ -70,7 +72,7 @@ export async function getFeesOverview(gymId: GymId): Promise<FeesOverview> {
     memberName: names.get(p.memberId) ?? 'Unknown',
     amount: p.amount,
     paidOn: p.paidOn,
-    planName: MEMBERSHIP_PLANS[p.planId].name,
+    planName: planOf(p.planId).name,
     method: p.method,
   }));
 

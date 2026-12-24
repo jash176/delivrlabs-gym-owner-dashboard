@@ -9,7 +9,7 @@ import { Checkbox, SegmentedControl, SelectField, TextField } from '@/components
 import { StatusPill } from '@/components/ui/pill';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  PLAN_OPTIONS,
+  usePlans,
   useMemberIndex,
   usePaymentContext,
   useTakePayment,
@@ -93,6 +93,7 @@ function PaymentForm({
 }) {
   const fmt = useFormat();
   const ctx = usePaymentContext(memberId);
+  const plansQ = usePlans();
   const pay = useTakePayment();
   const [mode, setMode] = useState<PaymentMode | null>(initialMode ?? null);
   const [planId, setPlanId] = useState<string | null>(null);
@@ -105,7 +106,7 @@ function PaymentForm({
   const [offerId, setOfferId] = useState('');
 
   if (ctx.status === 'error') return <ErrorState compact error={ctx.error} onRetry={ctx.retry} />;
-  if (!ctx.data)
+  if (!ctx.data || !plansQ.data)
     return (
       <div style={{ display: 'grid', gap: 12 }} aria-busy="true">
         <span className="srOnly" role="status">
@@ -121,7 +122,9 @@ function PaymentForm({
   const owedNow = m.carried + (m.status === 'lapsed' ? 0 : Math.max(0, m.price - m.paidAmount));
   // Default: pay the balance when they owe on a running term; otherwise renew.
   const effMode: PaymentMode = mode ?? (owedNow > 0 && m.daysLeft > 7 ? 'balance' : 'renew');
-  const effPlan = PLAN_OPTIONS.find((p) => p.id === (planId ?? ctx.data!.planId)) ?? PLAN_OPTIONS[0];
+  // The member's own plan stays selectable even if the gym no longer sells it.
+  const planOptions = plansQ.data.some((p) => p.id === ctx.data!.planId) ? plansQ.data : [ctx.data.currentPlan, ...plansQ.data];
+  const effPlan = planOptions.find((p) => p.id === (planId ?? ctx.data!.planId)) ?? planOptions[0];
   const defaultStart = renewalStart(m, today);
   const credits = ctx.data.credits;
   const usedCredits = effMode === 'renew' ? credits.filter((c) => !skipped.has(c.id)) : [];
@@ -213,7 +216,7 @@ function PaymentForm({
                 setPlanId(v);
                 setAmount(null);
               }}
-              options={PLAN_OPTIONS.map((p) => ({ value: p.id, label: `${p.name} · ${fmt.money(p.price)}` }))}
+              options={planOptions.map((p) => ({ value: p.id, label: `${p.name} · ${fmt.money(p.price)}` }))}
               hint={effPlan.id !== ctx.data.planId ? `Switching from ${m.planName}` : undefined}
             />
             <TextField

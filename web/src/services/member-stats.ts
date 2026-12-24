@@ -4,12 +4,14 @@
  */
 import { parseISODate, toISODate } from '@shared/lib/format';
 import { daysBetween, toMemberSummary } from '@shared/services/derive';
-import { MEMBERSHIP_PLANS, type AttendanceRow, type MemberRow, type MembershipPlanId, type MockDb } from '@shared/services/mock/db';
+import { planOf, type AttendanceRow, type MemberRow, type MembershipPlanId, type MockDb } from '@shared/services/mock/db';
 import type { MemberSummary } from '@shared/services/types';
 
 import { carriedBalance, memberBalance } from './balances';
 
 export type MemberListItem = MemberSummary & {
+  /** Display code, e.g. M042. */
+  code: string;
   planId: MembershipPlanId;
   /** Plan length in months, for sorting by plan. */
   planMonths: number;
@@ -64,9 +66,10 @@ export function toListItem(db: MockDb, m: MemberRow): MemberListItem {
   const since30 = shiftISO(db.today, -29);
   const since28 = shiftISO(db.today, -27);
   const last = visits.length ? visits[visits.length - 1].date : null;
-  const plan = MEMBERSHIP_PLANS[m.planId];
+  const plan = planOf(m.planId);
   return {
     ...toMemberSummary(m, db.today),
+    code: m.code ?? m.id.toUpperCase(),
     amountDue: memberBalance(db, m),
     carried: carriedBalance(db, m.id),
     planId: m.planId,
