@@ -15,7 +15,7 @@ import { Pill, StatusPill } from '@/components/ui/pill';
 import { Skeleton } from '@/components/ui/skeleton';
 import { rowLinkClass, Table } from '@/components/ui/table';
 import { useFeature } from '@/features/use-feature';
-import { useMemberDetail, useMemberReferrals, type MemberDetail } from '@/hooks/use-data';
+import { useLogReminder, useMemberDetail, useMemberReferrals, type MemberDetail } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import { REFERRAL_STATUS, rewardText } from '@/routes/referrals';
 import { useGym, useGymId } from '@/app/config-context';
@@ -56,6 +56,7 @@ function MemberView({ m }: { m: MemberDetail }) {
   const fmt = useFormat();
   const reminders = useFeature('owner_reminders');
   const [reminded, setReminded] = useState(false);
+  const log = useLogReminder();
   const [paying, setPaying] = useState(false);
   const wide = useWide();
   const digits = m.phone.replace(/\D/g, '');
@@ -96,7 +97,10 @@ function MemberView({ m }: { m: MemberDetail }) {
               <Button
                 icon={reminded ? Check : BellRing}
                 disabled={reminded}
-                onClick={() => setReminded(true) /* TODO: POST /reminders */}
+                onClick={() => {
+                  setReminded(true);
+                  log.mutate({ memberId: m.id, kind: m.amountDue > 0 ? 'due' : 'renewal' });
+                }}
                 aria-label={reminded ? `Reminder sent to ${m.firstName}` : `Send ${m.firstName} a reminder`}>
                 {reminded ? 'Reminder sent' : 'Remind'}
               </Button>
@@ -211,7 +215,7 @@ function ProfileCard({ m }: { m: MemberDetail }) {
         </div>
         <div>
           <dt>Member ID</dt>
-          <dd>{m.id.toUpperCase()}</dd>
+          <dd>{m.code}</dd>
         </div>
         <div>
           <dt>Birthday</dt>

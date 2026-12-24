@@ -1,17 +1,20 @@
 /** Mirrors mobile `src/config/gyms/index.ts` — keep behaviour identical. */
-import type { GymConfig, GymId } from '../gym-config.types';
+import type { DemoGymId, GymConfig } from '../gym-config.types';
 
 import { ironPeak } from './iron-peak';
 import { pulse } from './pulse';
 import { zenFlow } from './zen-flow';
 
-export const GYMS: Record<GymId, GymConfig> = {
+/** Demo fixtures (mock data source). Real gyms come from the database. */
+export const GYMS: Record<DemoGymId, GymConfig> = {
   'iron-peak': ironPeak,
   'zen-flow': zenFlow,
   pulse,
 };
 
-export const GYM_IDS = Object.keys(GYMS) as GymId[];
+export const GYM_IDS = Object.keys(GYMS) as DemoGymId[];
+
+export const demoGym = (id: string): GymConfig | undefined => GYMS[id as DemoGymId];
 
 /**
  * Neutral config used when the backend is unreachable and nothing is cached.

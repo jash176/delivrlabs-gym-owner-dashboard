@@ -6,7 +6,13 @@ export type Role = 'OWNER' | 'CLIENT';
 export type ColorMode = 'light' | 'dark' | 'system';
 export type DisplayFont = 'archivo-black' | 'fraunces' | 'space-grotesk' | 'system';
 
-export type GymId = 'iron-peak' | 'zen-flow' | 'pulse';
+/** The three bundled demo gyms. */
+export type DemoGymId = 'iron-peak' | 'zen-flow' | 'pulse';
+/**
+ * A gym's id in the app: a demo id above (mock data) or the gym's slug from the backend.
+ * NOTE for the mobile copy: this widened from the demo union to `string` when gyms moved to the database.
+ */
+export type GymId = string;
 
 export interface GymContact {
   phone: string;

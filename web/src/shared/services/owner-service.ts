@@ -16,7 +16,7 @@ import {
   toEventSummary,
   toMemberSummary,
 } from './derive';
-import { getDb, MEMBERSHIP_PLANS } from './mock/db';
+import { getDb, planOf } from './mock/db';
 import { latency } from './network';
 import type { MemberStatus, MemberSummary, OwnerDashboard, SeriesPoint } from './types';
 
@@ -83,8 +83,8 @@ export async function getOwnerDashboard(gymId: GymId): Promise<OwnerDashboard> {
     todaysCheckIns: countByDate.get(db.today) ?? 0,
     typicalCheckIns: Math.round(sameWeekday.reduce((a, b) => a + b, 0) / sameWeekday.length),
     weekCheckIns,
-    mrr: mrr(active.map((m) => ({ price: m.price, months: MEMBERSHIP_PLANS[m.planId].months }))),
-    arr: arr(active.map((m) => ({ price: m.price, months: MEMBERSHIP_PLANS[m.planId].months }))),
+    mrr: mrr(active.map((m) => ({ price: m.price, months: planOf(m.planId).months }))),
+    arr: arr(active.map((m) => ({ price: m.price, months: planOf(m.planId).months }))),
     attention: {
       overdue: { count: dues.length, amount: dues.reduce((s, m) => s + amountDue(m, db.today), 0) },
       renewalsThisWeek: { count: renewalsWithin(db, 7).length },

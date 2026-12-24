@@ -13,9 +13,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useReceipt, useVoidPayment, type PaymentMode } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import { receiptMessage, whatsappLink } from '@/lib/receipt-text';
+import { useAuth } from '@/app/auth-context';
 
 /** A receipt inside the admin: print / save as PDF, send on WhatsApp, or void & redo the latest payment. */
 export function ReceiptPage() {
+  // Voiding undoes money: owners only (the database enforces it too).
+  const auth = useAuth();
+  const isOwner = auth.role === 'owner' || auth.isPlatformAdmin;
   const { id = '' } = useParams();
   const q = useReceipt(id);
   const gym = useGym();
@@ -71,7 +75,7 @@ export function ReceiptPage() {
                   Send on WhatsApp
                 </ButtonAnchor>
               ) : null}
-              {r.canVoid ? (
+              {r.canVoid && isOwner ? (
                 <Button variant="ghost" icon={RotateCcw} onClick={() => setConfirming(true)}>
                   Void & redo
                 </Button>

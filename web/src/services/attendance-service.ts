@@ -1,3 +1,4 @@
+import { ready } from '@/data/snapshot';
 import type { GymId } from '@shared/config/gym-config.types';
 import { parseISODate } from '@shared/lib/format';
 import { daysBetween, isActive } from '@shared/services/derive';
@@ -33,6 +34,7 @@ export type AttendanceOverview = {
 };
 
 export async function getAttendanceOverview(gymId: GymId): Promise<AttendanceOverview> {
+  await ready(gymId);
   await latency(400);
   const db = getDb(gymId);
   const counts = countByDate(db);
@@ -95,6 +97,7 @@ export type MemberAttendance = {
 };
 
 export async function getMemberAttendance(gymId: GymId, memberId: string): Promise<MemberAttendance | null> {
+  await ready(gymId);
   await latency(300);
   const db = getDb(gymId);
   const m = db.members.find((x) => x.id === memberId);

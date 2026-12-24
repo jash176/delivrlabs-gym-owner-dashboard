@@ -5,10 +5,12 @@ import type { FeatureOverrides } from '@shared/features/resolve-features';
 import { fetchGymConfig, getOfflineConfig } from '@shared/services/config-service';
 import { setSlowNetwork } from '@shared/services/network';
 
+import { fetchGymConfigFromDb } from '@/data/gym-config-source';
+import { isSupabase } from '@/data/source';
 import { useAsync } from '@/hooks/use-async';
 
 import { DEMO_ENABLED } from './demo-flag';
-import { resolveGymId } from './resolve-gym';
+import { resolveGymId, resolveTenant, tenancyMode, type Tenant } from './resolve-gym';
 
 /**
  * Session switches. In production only `gymId` is set (from the URL); the rest
@@ -51,13 +53,50 @@ function applyDemo(base: GymConfig, demo: DemoState): GymConfig {
   };
 }
 
-const initialGymId = () =>
-  resolveGymId({
+/** Which gym this tab is for: a demo id (mock data) or a slug from the URL (database). */
+export function currentTenant(): Tenant {
+  const input = {
     hostname: window.location.hostname,
     search: window.location.search,
     pathname: window.location.pathname,
     envGymId: import.meta.env.VITE_GYM_ID,
-  });
+    mode: tenancyMode(),
+  };
+  if (!isSupabase()) return { kind: 'gym', gymId: resolveGymId(input) };
+  const t = resolveTenant(input);
+  // `?platform` on a shared host only appears on the first URL: remember it for the tab so in-app
+  // links and reloads stay in the platform area (until the user switches back to a gym).
+  try {
+    // "Open dashboard" from the platform (`?open=<gym>`) leaves the platform area for this tab.
+    if (new URLSearchParams(input.search).has('open')) window.sessionStorage.removeItem(PLATFORM_TAB);
+    if (t.kind === 'platform') window.sessionStorage.setItem(PLATFORM_TAB, '1');
+    else if ((t.kind === 'account' || (t.kind === 'gym' && input.mode === 'subdomain' && !input.hostname.includes('.') && !/^\/join\//.test(input.pathname) && !new URLSearchParams(input.search).has('gym'))) && window.sessionStorage.getItem(PLATFORM_TAB))
+      return { kind: 'platform' };
+  } catch {
+    /* storage unavailable */
+  }
+  return t;
+}
+
+/** Leave the platform area in this tab (back to the gym sign-in / gym picker). */
+export function leavePlatform() {
+  try {
+    window.sessionStorage.removeItem(PLATFORM_TAB);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+const PLATFORM_TAB = 'gym-admin:platform-tab';
+
+const initialGymId = (fixed?: GymId): GymId => {
+  if (fixed) return fixed;
+  const t = currentTenant();
+  return t.kind === 'gym' ? t.gymId : '';
+};
+
+const loadConfig = (gymId: GymId, forceError: boolean) =>
+  isSupabase() && !forceError ? fetchGymConfigFromDb(gymId) : fetchGymConfig(gymId, { forceError });
 
 /**
  * Demo layers survive a reload in this tab (so typing a URL keeps your overrides).
@@ -85,9 +124,10 @@ function writeDemo(gymId: GymId, d: StoredDemo) {
   }
 }
 
-export function ConfigProvider({ children }: { children: ReactNode }) {
+/** `gymId` fixes the gym (login-based tenancy); otherwise it comes from the address. */
+export function ConfigProvider({ gymId: fixedGymId, children }: { gymId?: GymId; children: ReactNode }) {
   const [demo, setDemoState] = useState<DemoState>(() => {
-    const gymId = initialGymId();
+    const gymId = initialGymId(fixedGymId);
     const stored = readDemo(gymId);
     const slowNetwork = stored.slowNetwork ?? false;
     // Before the first fetch, so the very first config request honours it.
@@ -112,7 +152,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   }, [demo.gymId, demo.plan, demo.overrides, demo.mode, demo.slowNetwork]);
 
   const fetchKey = `${demo.gymId}:${demo.forceConfigError}`;
-  const result = useAsync(() => fetchGymConfig(demo.gymId, { forceError: demo.forceConfigError }), fetchKey);
+  const result = useAsync(() => loadConfig(demo.gymId, demo.forceConfigError), fetchKey);
 
   const goneOffline = result.status === 'error' && offlineFor === fetchKey;
   const offline = goneOffline ? getOfflineConfig(demo.gymId) : null;
@@ -138,6 +178,11 @@ export function useConfigState(): ConfigContextValue {
   const ctx = useContext(ConfigContext);
   if (!ctx) throw new Error('useConfigState must be used inside <ConfigProvider>');
   return ctx;
+}
+
+/** The gym config, or null outside a gym (the platform area). */
+export function useMaybeGym(): GymConfig | null {
+  return useContext(ConfigContext)?.config ?? null;
 }
 
 export function useGym(): GymConfig {

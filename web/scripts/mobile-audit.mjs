@@ -1,5 +1,7 @@
 // Mobile audit: screenshot every route at phone width and report horizontal overflow.
 // Usage: npm run dev (port 5180), then `node scripts/mobile-audit.mjs [outDir] [width]`.
+// With the database source (VITE_DATA_SOURCE=supabase) pass a login: LOGIN_EMAIL / LOGIN_PASSWORD
+// (a staff member of GYM); add ADMIN_EMAIL / ADMIN_PASSWORD to audit the platform admin too.
 /* global document, getComputedStyle */
 import { mkdirSync } from 'node:fs';
 
@@ -48,6 +50,21 @@ async function audit(slug) {
   report.push(`${slug}: scrollWidth=${result.scrollWidth}${result.offenders.length ? '\n   ' + result.offenders.join('\n   ') : ''}`);
 }
 
+async function signIn(url, email, password) {
+  await page.goto(url);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+}
+
+if (process.env.LOGIN_EMAIL) {
+  await page.goto(`http://${GYM}.localhost:5180/login`);
+  await page.getByLabel('Email').waitFor();
+  await audit('login');
+  await signIn(`http://${GYM}.localhost:5180/login`, process.env.LOGIN_EMAIL, process.env.LOGIN_PASSWORD ?? '');
+}
+
 for (const path of ROUTES) {
   await page.goto(`http://${GYM}.localhost:5180${path}`);
   await page.getByRole('main').waitFor();
@@ -63,6 +80,20 @@ for (const [list, sel] of DETAILS) {
   await page.goto(`http://${GYM}.localhost:5180${href}`);
   await page.getByRole('main').waitFor();
   await audit(`${list.slice(1).replace(/\//g, '-')}-detail`);
+}
+if (process.env.ADMIN_EMAIL) {
+  await signIn('http://admin.localhost:5180/login', process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD ?? '');
+  for (const [slug, path] of [['platform-gyms', '/'], ['platform-new-gym', '/gyms/new']]) {
+    await page.goto(`http://admin.localhost:5180${path}`);
+    await page.getByRole('main').waitFor();
+    await audit(slug);
+  }
+  const first = page.locator('main a[href^="/gyms/"]:not([href="/gyms/new"])').first();
+  await page.goto('http://admin.localhost:5180/');
+  await first.waitFor();
+  await page.goto(`http://admin.localhost:5180${await first.getAttribute('href')}`);
+  await page.getByRole('main').waitFor();
+  await audit('platform-gym-detail');
 }
 await browser.close();
 console.log(report.join('\n'));

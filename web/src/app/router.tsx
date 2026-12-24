@@ -35,6 +35,7 @@ import { MemberDetailPage } from '@/routes/member-detail';
 import { NewMemberPage } from '@/routes/member-new';
 import { MembersPage } from '@/routes/members';
 import { NotFound, RouteError } from '@/routes/not-found';
+import { LoginPage, RequireStaff, SetPasswordPage } from '@/routes/auth-pages';
 
 const h = (title: string): RouteHandle => ({ title });
 
@@ -52,8 +53,14 @@ export const routes: RouteObject[] = [
   // Public pages members and leads open from a link: no sidebar, no owner controls.
   { path: 'r/:id', element: <PublicReceiptPage />, errorElement: <RouteError /> },
   { path: 'join/:slug', element: <PublicLeadFormPage />, errorElement: <RouteError /> },
+  { path: 'login', element: <LoginPage />, errorElement: <RouteError /> },
+  { path: 'set-password', element: <SetPasswordPage />, errorElement: <RouteError /> },
   {
-    element: <AppShell />,
+    element: (
+      <RequireStaff>
+        <AppShell />
+      </RequireStaff>
+    ),
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Dashboard />, handle: { title: 'Dashboard', Heading: DashboardHeading } satisfies RouteHandle },
@@ -95,10 +102,19 @@ export const routes: RouteObject[] = [
         { path: 'sales', element: <StoreSalesPage />, handle: h('Store') },
       ]),
       { path: 'receipts/:id', element: <ReceiptPage />, handle: h('Receipt') },
-      { path: 'settings', element: <SettingsPage />, handle: h('Settings') },
+      {
+        path: 'settings',
+        element: (
+          <RequireStaff ownerOnly>
+            <SettingsPage />
+          </RequireStaff>
+        ),
+        handle: h('Settings'),
+      },
       { path: '*', element: <NotFound />, handle: h('Not found') },
     ],
   },
 ];
 
-export const router = createBrowserRouter(routes);
+/** Created when the gym app mounts, so it starts from the URL at that moment (after sign-in). */
+export const createGymRouter = () => createBrowserRouter(routes);

@@ -1,8 +1,11 @@
 /** Inquiries and events. */
+import * as remote from '@/data/remote-writes';
+import { markSnapshotStale, ready } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
 import type { GymId } from '@shared/config/gym-config.types';
 import { hashString } from '@shared/lib/hash';
 import { daysBetween, followUpsDue, toEventSummary } from '@shared/services/derive';
-import { getDb, MEMBERSHIP_PLANS } from '@shared/services/mock/db';
+import { getDb, planOf } from '@shared/services/mock/db';
 import { latency } from '@shared/services/network';
 import type { EventSummary } from '@shared/services/types';
 
@@ -41,6 +44,7 @@ export type InquiryItem = {
 };
 
 export async function getInquiries(gymId: GymId): Promise<{ today: string; rows: InquiryItem[] }> {
+  await ready(gymId);
   await latency(350);
   syncSubmissions(gymId);
   const s = getStore(gymId);
@@ -67,6 +71,7 @@ export async function getInquiries(gymId: GymId): Promise<{ today: string; rows:
 }
 
 export async function getInquiry(gymId: GymId, id: string): Promise<{ today: string; item: InquiryItem | null }> {
+  await ready(gymId);
   const { today, rows } = await getInquiries(gymId);
   return { today, item: rows.find((r) => r.id === id) ?? null };
 }
@@ -75,6 +80,11 @@ export type NewInquiryInput = { name: string; phone: string; source: InquirySour
 
 /** Manual add from the admin. TODO: POST /inquiries. */
 export async function createInquiry(gymId: GymId, input: NewInquiryInput): Promise<{ id: string }> {
+  if (isSupabase()) {
+    const id = await remote.createInquiry(gymId, { ...input, referrerId: input.referrerId ?? null });
+    markSnapshotStale(gymId);
+    return { id };
+  }
   await latency(300);
   const s = getStore(gymId);
   const id = `qm${s.db.inquiries.length + 1}`;
@@ -86,6 +96,11 @@ export async function createInquiry(gymId: GymId, input: NewInquiryInput): Promi
 }
 
 export async function setInquiryStatus(gymId: GymId, input: { id: string; status: InquiryStatus }): Promise<void> {
+  if (isSupabase()) {
+    await remote.setInquiryStatus(input.id, input.status);
+    markSnapshotStale(gymId);
+    return;
+  }
   await latency(200);
   const q = getStore(gymId).db.inquiries.find((x) => x.id === input.id);
   if (!q) throw new Error('Inquiry not found');
@@ -93,6 +108,11 @@ export async function setInquiryStatus(gymId: GymId, input: { id: string; status
 }
 
 export async function markInquiryRead(gymId: GymId, id: string): Promise<void> {
+  if (isSupabase()) {
+    await remote.markInquiryRead(id);
+    markSnapshotStale(gymId);
+    return;
+  }
   const meta = getStore(gymId).inquiryMeta.get(id);
   if (meta) meta.unread = false;
 }
@@ -102,24 +122,61 @@ export type EventItem = EventSummary & { state: 'today' | 'upcoming' | 'past' };
 const toItem = (e: EventSummary): EventItem => ({ ...e, state: e.daysAway === 0 ? 'today' : e.daysAway > 0 ? 'upcoming' : 'past' });
 
 export async function getEvents(gymId: GymId): Promise<{ today: string; rows: EventItem[] }> {
+  await ready(gymId);
   await latency(350);
   const db = getDb(gymId);
   return { today: db.today, rows: db.events.map((e) => toItem(toEventSummary(e, db.today))) };
 }
 
+export type NewEventInput = {
+  title: string;
+  kind: EventItem['kind'];
+  date: string;
+  startHour: number;
+  startMinute: number;
+  durationMins: number;
+  capacity: number;
+  host: string;
+  location: string;
+};
+
+export async function createEvent(gymId: GymId, input: NewEventInput): Promise<{ id: string }> {
+  if (!input.title.trim()) throw new Error('Add a title');
+  if (isSupabase()) {
+    const id = await remote.createEvent(gymId, { ...input, title: input.title.trim() });
+    markSnapshotStale(gymId);
+    return { id };
+  }
+  await latency(300);
+  const db = getDb(gymId);
+  const id = `e${db.events.length + 1}-${Date.now().toString(36)}`;
+  db.events.push({ id, ...input, title: input.title.trim(), registered: 0 });
+  return { id };
+}
+
 export type Attendee = { id: string; name: string; phone: string; planName: string };
 
 export async function getEvent(gymId: GymId, id: string): Promise<{ event: EventItem; attendees: Attendee[] } | null> {
+  await ready(gymId);
   await latency(300);
   const db = getDb(gymId);
   const row = db.events.find((e) => e.id === id);
   if (!row) return null;
+  if (isSupabase()) {
+    // Real bookings; the count shown is the event's registered total (walk-ins included).
+    const booked = new Set(getStore(gymId).eventBookings?.get(row.id) ?? []);
+    const attendees = db.members
+      .filter((m) => booked.has(m.id))
+      .map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, phone: m.phone, planName: planOf(m.planId).name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return { event: toItem(toEventSummary(row, db.today)), attendees };
+  }
   // The mock has counts but no RSVP list: pick a stable set of active members per event.
   const attendees = db.members
     .filter((m) => daysBetween(db.today, m.endOn) >= 0)
     .sort((a, b) => hashString(a.id + row.id) - hashString(b.id + row.id))
     .slice(0, row.registered)
-    .map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, phone: m.phone, planName: MEMBERSHIP_PLANS[m.planId].name }))
+    .map((m) => ({ id: m.id, name: `${m.firstName} ${m.lastName}`, phone: m.phone, planName: planOf(m.planId).name }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return { event: toItem(toEventSummary(row, db.today)), attendees };
 }

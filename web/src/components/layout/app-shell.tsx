@@ -1,4 +1,4 @@
-import { Bell, ChevronsLeft, ChevronsRight, Lock, LogOut, Menu, Search, Settings, WifiOff, X } from 'lucide-react';
+import { Bell, ChevronsLeft, ChevronsRight, Lock, LogOut, Menu, Search, Settings, WifiOff, X, ArrowLeftRight } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
@@ -9,6 +9,8 @@ import { CommandPalette } from '@/components/ui/command-palette';
 import { NAV_ITEMS, SETTINGS_ITEM, type NavItem } from '@/features/nav';
 import { useFeature, useFeatureAccess } from '@/features/use-feature';
 import { useOwnerProfile } from '@/hooks/use-data';
+import { useAuth } from '@/app/auth-context';
+import { useGymSwitcher } from '@/app/workspaces';
 import { useModKey } from '@/hooks/use-hotkey';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useStoredState } from '@/hooks/use-stored-state';
@@ -103,6 +105,7 @@ function Sidebar({
   const gym = useGym();
   const access = useFeatureAccess();
   const items = NAV_ITEMS.filter((n) => !access(n.feature).hidden);
+  const isOwner = useAuth().role !== 'front_desk';
   const ref = useRef<HTMLElement>(null);
 
   // Move focus into the drawer when it opens.
@@ -143,7 +146,7 @@ function Sidebar({
         </ul>
       </nav>
       <div className={styles.sideFoot}>
-        <SideLink item={SETTINGS_ITEM} collapsed={collapsed} locked={false} />
+        {isOwner ? <SideLink item={SETTINGS_ITEM} collapsed={collapsed} locked={false} /> : null}
         {drawer ? null : (
         <button
           type="button"
@@ -223,9 +226,14 @@ export function TopBarHeading({ title, subtitle }: { title: string; subtitle?: s
   );
 }
 
+const ROLE_LABEL = { owner: 'Owner', front_desk: 'Front desk' } as const;
+
 function OwnerMenu() {
   const owner = useOwnerProfile();
   const gym = useGym();
+  const auth = useAuth();
+  const switcher = useGymSwitcher();
+  const roleLabel = auth.role ? ROLE_LABEL[auth.role] : auth.isPlatformAdmin ? 'Platform admin (view only)' : '';
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -273,21 +281,42 @@ function OwnerMenu() {
           <div className={styles.menuHead}>
             <p className="label">{owner.name}</p>
             <p className="labelSm muted" style={{ fontWeight: 500 }}>
-              Owner · {gym.name}
+              {roleLabel} · {gym.name}
             </p>
           </div>
+          {auth.role !== 'front_desk' ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false);
+                navigate('/settings');
+              }}>
+              <Settings size={16} aria-hidden /> Gym settings
+            </button>
+          ) : null}
+          {switcher && (switcher.workspaces.length > 1 || auth.isPlatformAdmin) ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false);
+                switcher.switchGym();
+              }}>
+              <ArrowLeftRight size={16} aria-hidden /> Switch gym
+            </button>
+          ) : null}
           <button
             type="button"
             role="menuitem"
             className={styles.menuItem}
             onClick={() => {
               setOpen(false);
-              navigate('/settings');
+              // On the shared address the sign-in lives outside this gym's app: reload into it.
+              void auth.signOut().then(() => (switcher ? window.location.assign('/login') : navigate('/login', { replace: true })));
             }}>
-            <Settings size={16} aria-hidden /> Gym settings
-          </button>
-          {/* TODO: wire to auth once it exists. */}
-          <button type="button" role="menuitem" className={styles.menuItem} onClick={() => setOpen(false)}>
             <LogOut size={16} aria-hidden /> Sign out
           </button>
         </div>

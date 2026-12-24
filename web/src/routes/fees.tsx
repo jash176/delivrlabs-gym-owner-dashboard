@@ -19,7 +19,7 @@ import { Stat } from '@/components/ui/stat';
 import { rowLinkClass, type Column } from '@/components/ui/table';
 import { ViewTabs } from '@/components/ui/tabs';
 import { useFeature } from '@/features/use-feature';
-import { useFees, useReceipts, type DueItem, type FeesOverview, type PaymentMode, type Receipt as ReceiptRow } from '@/hooks/use-data';
+import { useFees, useLogReminder, useReceipts, type DueItem, type FeesOverview, type PaymentMode, type Receipt as ReceiptRow } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import { termLabel } from '@/lib/labels';
 import { MemberCell } from '@/routes/members';
@@ -164,6 +164,7 @@ function DuesTable({ rows, onPay }: { rows: DueItem[]; onPay: (id: string) => vo
   const fmt = useFormat();
   const reminders = useFeature('owner_reminders');
   const [sent, setSent] = useState<Set<string>>(() => new Set());
+  const log = useLogReminder();
   const columns: Column<DueItem>[] = [
     { key: 'name', header: 'Member', sortable: true, cell: (m) => <MemberCell m={m} /> },
     {
@@ -202,7 +203,10 @@ function DuesTable({ rows, onPay }: { rows: DueItem[]; onPay: (id: string) => vo
               icon={sent.has(m.id) ? Check : BellRing}
               disabled={sent.has(m.id)}
               aria-label={sent.has(m.id) ? `Reminder sent to ${m.firstName}` : `Remind ${m.firstName}`}
-              onClick={() => setSent((s) => new Set(s).add(m.id)) /* TODO: POST /reminders */}>
+              onClick={() => {
+                setSent((s) => new Set(s).add(m.id));
+                log.mutate({ memberId: m.id, kind: 'due' });
+              }}>
               {sent.has(m.id) ? 'Sent' : 'Remind'}
             </Button>
           ) : null}

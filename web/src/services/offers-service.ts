@@ -2,7 +2,10 @@
  * Offers: created by the owner, sent as click-to-send WhatsApp messages, redeemed in
  * Take payment / Add member. TODO: /offers endpoints; WhatsApp Business API later.
  */
-import { GYMS } from '@shared/config/gyms';
+import * as remote from '@/data/remote-writes';
+import { markSnapshotStale, ready } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
+import { demoGym } from '@shared/config/gyms';
 import type { GymId } from '@shared/config/gym-config.types';
 import { daysBetween, daysToBirthday, memberStatus } from '@shared/services/derive';
 import { latency } from '@shared/services/network';
@@ -17,7 +20,7 @@ const DEFAULT_MESSAGE = 'Hi {name}! {gym} has a special for you: {offer}. Use co
 
 onStoreBuilt((s, gymId) => {
   const t = s.db.today;
-  const short = GYMS[gymId as GymId]?.shortName ?? 'Gym';
+  const short = demoGym(gymId)?.shortName ?? 'Gym';
   const mk = (o: Omit<Offer, 'createdOn' | 'message'> & { message?: string }): Offer => ({ createdOn: addDaysISO(t, -20), message: DEFAULT_MESSAGE, ...o });
   s.offers.push(
     mk({ id: 'of1', title: 'New Year 20% off', type: 'percent', value: 20, plans: ['quarterly', 'half_yearly', 'annual'], forNew: true, forRenewals: true, validFrom: addDaysISO(t, -8), validTo: addDaysISO(t, 18), code: 'NEWYEAR20', maxRedemptions: null }),
@@ -45,12 +48,14 @@ function toItem(s: WebStore, o: Offer): OfferItem {
 }
 
 export async function listOffers(gymId: GymId): Promise<{ today: string; rows: OfferItem[] }> {
+  await ready(gymId);
   await latency(300);
   const s = getStore(gymId);
   return { today: s.db.today, rows: s.offers.map((o) => toItem(s, o)) };
 }
 
 export async function getOffer(gymId: GymId, id: string): Promise<{ today: string; offer: OfferItem } | null> {
+  await ready(gymId);
   await latency(200);
   const s = getStore(gymId);
   const o = s.offers.find((x) => x.id === id);
@@ -60,6 +65,11 @@ export async function getOffer(gymId: GymId, id: string): Promise<{ today: strin
 export type OfferInput = Omit<Offer, 'id' | 'createdOn'> & { id?: string };
 
 export async function saveOffer(gymId: GymId, input: OfferInput): Promise<{ id: string }> {
+  if (isSupabase()) {
+    const id = await remote.saveOffer(gymId, { ...input, id: input.id ?? null });
+    markSnapshotStale(gymId);
+    return { id };
+  }
   await latency(300);
   const s = getStore(gymId);
   const code = input.code.trim().toUpperCase();
@@ -82,6 +92,7 @@ export type Audience = 'active' | 'expiring' | 'lapsed' | 'inquiries' | 'birthda
 export type AudiencePerson = { kind: 'member' | 'inquiry'; id: string; name: string; firstName: string; phone: string; detail: string; sentOn: string | null };
 
 export async function getOfferAudience(gymId: GymId, offerId: string, audience: Audience): Promise<AudiencePerson[]> {
+  await ready(gymId);
   await latency(250);
   const s = getStore(gymId);
   const db = s.db;
@@ -117,6 +128,11 @@ export async function getOfferAudience(gymId: GymId, offerId: string, audience: 
 }
 
 export async function markOfferSent(gymId: GymId, input: { offerId: string; kind: 'member' | 'inquiry'; id: string }): Promise<void> {
+  if (isSupabase()) {
+    await remote.markOfferSent(input.offerId, input.kind, input.id);
+    markSnapshotStale(gymId);
+    return;
+  }
   const s = getStore(gymId);
   s.offerSends.push({ offerId: input.offerId, targetKind: input.kind, targetId: input.id, sentOn: s.db.today });
 }

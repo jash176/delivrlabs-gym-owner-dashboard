@@ -1,4 +1,7 @@
 /** Renewals, reminders and birthdays. Derived through `derive.ts` so counts match the dashboard. */
+import * as remote from '@/data/remote-writes';
+import { markSnapshotStale, ready } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
 import type { GymId } from '@shared/config/gym-config.types';
 import { parseISODate } from '@shared/lib/format';
 import { daysBetween, daysToBirthday, memberStatus, renewalsWithin } from '@shared/services/derive';
@@ -12,6 +15,7 @@ export type RenewalsData = { today: string; rows: MemberListItem[] };
 
 /** Everyone whose term ends within ±30 days: upcoming renewals and recently ended terms. */
 export async function getRenewals(gymId: GymId): Promise<RenewalsData> {
+  await ready(gymId);
   await latency(380);
   const db = getDb(gymId);
   const rows = db.members
@@ -50,6 +54,7 @@ export type ReminderLogItem = {
 export type RemindersData = { today: string; queue: QueueItem[]; history: ReminderLogItem[] };
 
 export async function getReminders(gymId: GymId): Promise<RemindersData> {
+  await ready(gymId);
   await latency(380);
   const db = getDb(gymId);
   const byId = new Map(db.members.map((m) => [m.id, m]));
@@ -98,6 +103,7 @@ export type BirthdayItem = {
 };
 
 export async function getBirthdays(gymId: GymId): Promise<{ today: string; rows: BirthdayItem[] }> {
+  await ready(gymId);
   await latency(320);
   const db = getDb(gymId);
   const today = parseISODate(db.today);
@@ -119,4 +125,18 @@ export async function getBirthdays(gymId: GymId): Promise<{ today: string; rows:
       };
     });
   return { today: db.today, rows };
+}
+
+/**
+ * Records that a reminder went out (after the owner opened the WhatsApp link), so the member's
+ * history and the Reminders page show it. The message itself is sent by WhatsApp, not by us.
+ */
+export async function logReminder(gymId: GymId, input: { memberId: string; kind: ReminderKind; channel?: 'WhatsApp' | 'SMS' }): Promise<void> {
+  if (isSupabase()) {
+    await remote.logReminder(input.memberId, input.kind, input.channel ?? 'WhatsApp');
+    markSnapshotStale(gymId);
+    return;
+  }
+  const db = getDb(gymId);
+  db.reminders.push({ id: `r${db.reminders.length + 1}-${Date.now().toString(36)}`, memberId: input.memberId, kind: input.kind, sentOn: db.today, channel: input.channel ?? 'WhatsApp' });
 }

@@ -2,6 +2,9 @@
  * Store & inventory: products, stock (always the sum of its movements), sales and their receipts.
  * Store money is reported separately from membership fees. TODO: /store endpoints.
  */
+import * as remote from '@/data/remote-writes';
+import { markSnapshotStale, ready } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
 import type { GymId } from '@shared/config/gym-config.types';
 import { hashString } from '@shared/lib/hash';
 import { createRng } from '@shared/services/mock/rng';
@@ -172,6 +175,7 @@ export type StoreOverview = {
 };
 
 export async function getStoreOverview(gymId: GymId): Promise<StoreOverview> {
+  await ready(gymId);
   await latency(300);
   const s = getStore(gymId);
   const month = s.db.today.slice(0, 7);
@@ -200,6 +204,7 @@ export async function getStoreOverview(gymId: GymId): Promise<StoreOverview> {
 export type ProductDetail = { product: ProductItem; moves: (StockMove & { balance: number })[] };
 
 export async function getProduct(gymId: GymId, id: string): Promise<ProductDetail | null> {
+  await ready(gymId);
   await latency(200);
   const s = getStore(gymId);
   const p = s.products.find((x) => x.id === id);
@@ -218,6 +223,11 @@ export async function getProduct(gymId: GymId, id: string): Promise<ProductDetai
 export type ProductInput = Omit<Product, 'id' | 'createdOn' | 'active'> & { id?: string; active?: boolean; openingStock?: number };
 
 export async function saveProduct(gymId: GymId, input: ProductInput): Promise<{ id: string }> {
+  if (isSupabase()) {
+    const id = await remote.saveProduct(gymId, { ...input, id: input.id ?? null });
+    markSnapshotStale(gymId);
+    return { id };
+  }
   await latency(250);
   const s = getStore(gymId);
   if (!input.name.trim()) throw new Error('Add a name');
@@ -237,6 +247,11 @@ export async function saveProduct(gymId: GymId, input: ProductInput): Promise<{ 
 }
 
 export async function restock(gymId: GymId, input: { productId: string; qty: number; unitCost: number | null; supplier: string }): Promise<void> {
+  if (isSupabase()) {
+    await remote.restock(input.productId, input.qty, input.unitCost, input.supplier);
+    markSnapshotStale(gymId);
+    return;
+  }
   await latency(250);
   const s = getStore(gymId);
   if (!s.products.some((p) => p.id === input.productId)) throw new Error('Product not found');
@@ -245,6 +260,11 @@ export async function restock(gymId: GymId, input: { productId: string; qty: num
 }
 
 export async function adjustStock(gymId: GymId, input: { productId: string; qty: number; reason: string }): Promise<void> {
+  if (isSupabase()) {
+    await remote.adjustStock(input.productId, input.qty, input.reason);
+    markSnapshotStale(gymId);
+    return;
+  }
   await latency(250);
   const s = getStore(gymId);
   if (!s.products.some((p) => p.id === input.productId)) throw new Error('Product not found');
@@ -264,6 +284,12 @@ export type SaleInput = {
 };
 
 export async function createSale(gymId: GymId, input: SaleInput): Promise<Receipt> {
+  if (isSupabase()) {
+    // Prices, stock and totals are taken from the database under a lock (apply_sale), never from the cart.
+    const receiptId = await remote.createSale(gymId, { ...input, items: input.items.map((i) => ({ productId: i.productId, qty: i.qty })) });
+    markSnapshotStale(gymId);
+    return remote.fetchReceipt(receiptId);
+  }
   await latency(350);
   const s = getStore(gymId);
   if (!input.items.length) throw new Error('The cart is empty');
@@ -291,6 +317,7 @@ export async function createSale(gymId: GymId, input: SaleInput): Promise<Receip
 }
 
 export async function listSales(gymId: GymId): Promise<{ today: string; rows: Sale[] }> {
+  await ready(gymId);
   await latency(250);
   const s = getStore(gymId);
   return { today: s.db.today, rows: [...s.sales].reverse() };

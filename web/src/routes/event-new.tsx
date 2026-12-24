@@ -7,6 +7,7 @@ import { PageHeader, PageStack } from '@/components/layout/page-header';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/inputs';
+import { useCreateEvent, type NewEventInput } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 
 import styles from './forms.module.css';
@@ -17,7 +18,6 @@ const KINDS = [
   { value: 'challenge', label: 'Challenge' },
   { value: 'social', label: 'Social' },
 ];
-const HOSTS = ['Coach Vikram', 'Coach Meera', 'Coach Arjun', 'Coach Tara', 'Coach Rohan'].map((h) => ({ value: h, label: h }));
 const DURATIONS = [30, 45, 60, 90, 120].map((m) => ({ value: String(m), label: `${m} minutes` }));
 
 const tomorrow = () => {
@@ -25,11 +25,12 @@ const tomorrow = () => {
   d.setDate(d.getDate() + 1);
   return toISODate(d);
 };
-const initial = () => ({ title: '', kind: 'class', date: tomorrow(), time: '07:00', duration: '60', capacity: '30', host: HOSTS[0].value, location: 'Main floor' });
+const initial = () => ({ title: '', kind: 'class', date: tomorrow(), time: '07:00', duration: '60', capacity: '30', host: '', location: 'Main floor' });
 
-/** Mock only: nothing is saved yet (TODO: POST /events). */
+/** Schedule an event; it appears in Events and on the dashboard. */
 export function NewEventPage() {
   const fmt = useFormat();
+  const create = useCreateEvent();
   const [form, setForm] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const [done, setDone] = useState<{ title: string; when: string } | null>(null);
@@ -45,8 +46,22 @@ export function NewEventPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (Object.values(errors).some(Boolean)) return;
-    setDone({ title: form.title.trim(), when: `${fmt.date(form.date, 'weekday')} at ${form.time}` });
+    if (Object.values(errors).some(Boolean) || create.isPending) return;
+    const [hour, minute] = form.time.split(':').map(Number);
+    create.mutate(
+      {
+        title: form.title.trim(),
+        kind: form.kind as NewEventInput['kind'],
+        date: form.date,
+        startHour: hour,
+        startMinute: minute,
+        durationMins: Number(form.duration),
+        capacity,
+        host: form.host.trim(),
+        location: form.location.trim(),
+      },
+      { onSuccess: () => setDone({ title: form.title.trim(), when: `${fmt.date(form.date, 'weekday')} at ${form.time}` }) },
+    );
   };
 
   return (
@@ -59,7 +74,7 @@ export function NewEventPage() {
               <CircleCheck size={22} />
             </span>
             <p className="title2">{done.title} scheduled</p>
-            <p className="bodySm muted">{done.when}. Demo data: the event isn’t saved yet, so it won’t appear in the list.</p>
+            <p className="bodySm muted">{done.when}. It’s on the Events page now.</p>
             <div className={styles.doneActions}>
               <ButtonLink to="/events" variant="primary">
                 Back to events
@@ -79,7 +94,7 @@ export function NewEventPage() {
             <TextField label="Event name" value={form.title} onChange={(e) => set('title')(e.target.value)} error={submitted ? errors.title : undefined} />
             <div className={styles.row}>
               <SelectField label="Type" value={form.kind} onChange={set('kind')} options={KINDS} />
-              <SelectField label="Host" value={form.host} onChange={set('host')} options={HOSTS} />
+              <TextField label="Host" placeholder="Coach’s name" value={form.host} onChange={(e) => set('host')(e.target.value)} />
             </div>
             <div className={styles.row}>
               <TextField label="Date" type="date" min={toISODate(new Date())} value={form.date} onChange={(e) => set('date')(e.target.value)} error={submitted ? errors.date : undefined} />
@@ -90,12 +105,17 @@ export function NewEventPage() {
               <TextField label="Capacity" inputMode="numeric" value={form.capacity} onChange={(e) => set('capacity')(e.target.value.replace(/\D/g, ''))} error={submitted ? errors.capacity : undefined} />
             </div>
             <TextField label="Location" value={form.location} onChange={(e) => set('location')(e.target.value)} />
+            {create.isError ? (
+              <p role="alert" className="bodySm" style={{ color: 'var(--status-danger-fg)' }}>
+                {create.error instanceof Error ? create.error.message : 'Couldn’t save the event.'}
+              </p>
+            ) : null}
             <div className={styles.actions}>
               <ButtonLink to="/events" variant="ghost">
                 Cancel
               </ButtonLink>
-              <Button variant="primary" type="submit">
-                Schedule event
+              <Button variant="primary" type="submit" disabled={create.isPending}>
+                {create.isPending ? 'Scheduling…' : 'Schedule event'}
               </Button>
             </div>
           </form>

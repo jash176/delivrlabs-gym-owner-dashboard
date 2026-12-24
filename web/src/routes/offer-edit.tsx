@@ -8,7 +8,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/empty-state';
 import { Checkbox, SegmentedControl, TextArea, TextField } from '@/components/ui/inputs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PLAN_OPTIONS, useOffer, useSaveOffer, type Offer } from '@/hooks/use-data';
+import { useOffer, usePlans, useSaveOffer, type Offer } from '@/hooks/use-data';
 import { useFormat } from '@/hooks/use-format';
 import { addDaysISO, todayISO } from '@/lib/dates';
 import { fillTemplate, offerValueText, suggestCode, type OfferType } from '@/lib/offers';
@@ -70,6 +70,7 @@ function OfferForm({ id, initial }: { id?: string; initial: Draft }) {
   const gym = useGym();
   const navigate = useNavigate();
   const save = useSaveOffer();
+  const PLAN_OPTIONS = usePlans().data ?? [];
   const [d, setD] = useState<Draft>(initial);
   const [submitted, setSubmitted] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));

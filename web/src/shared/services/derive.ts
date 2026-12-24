@@ -5,7 +5,7 @@
  */
 import { parseISODate } from '@shared/lib/format';
 
-import { MEMBERSHIP_PLANS, type EventRow, type MemberRow, type MockDb } from './mock/db';
+import { planOf, type EventRow, type MemberRow, type MockDb } from './mock/db';
 import type { EventSummary, MemberStatus, MemberSummary } from './types';
 
 const DAY = 86_400_000;
@@ -40,7 +40,7 @@ export function toMemberSummary(m: MemberRow, today: string): MemberSummary {
     name: `${m.firstName} ${m.lastName}`,
     firstName: m.firstName,
     phone: m.phone,
-    planName: MEMBERSHIP_PLANS[m.planId].name,
+    planName: planOf(m.planId).name,
     endOn: m.endOn,
     daysLeft: daysBetween(today, m.endOn),
     status: memberStatus(m, today),

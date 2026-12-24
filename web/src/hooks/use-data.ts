@@ -5,8 +5,8 @@
 import type { InquiryStatus } from '@/services/leads-service';
 import { getAdminDashboard, getMemberIndex, getOwnerProfile } from '@/services/admin-service';
 import { getAttendanceOverview, getMemberAttendance } from '@/services/attendance-service';
-import { getBirthdays, getReminders, getRenewals } from '@/services/engagement-service';
-import { createInquiry, getEvent, getEvents, getInquiries, getInquiry, markInquiryRead, setInquiryStatus, type NewInquiryInput } from '@/services/leads-service';
+import { getBirthdays, getReminders, getRenewals, logReminder, type ReminderKind } from '@/services/engagement-service';
+import { createEvent, createInquiry, getEvent, getEvents, getInquiries, getInquiry, markInquiryRead, setInquiryStatus, type NewEventInput, type NewInquiryInput } from '@/services/leads-service';
 import { getLeadForm, getLeadStats, recordLeadView, saveLeadForm, submitLead, syncSubmissions, type LeadFormConfig, type LeadSubmission } from '@/services/lead-form-service';
 import { subscribe } from '@/services/demo-persist';
 import { adjustStock, createSale, getProduct, getStoreOverview, listSales, PRODUCT_CATEGORIES, restock, saveProduct, type ProductInput, type SaleInput } from '@/services/store-service';
@@ -14,8 +14,11 @@ import { getOffer, getOfferAudience, listOffers, markOfferSent, saveOffer, type 
 import { getMemberReferrals, getReferrals, resolveReferralCode, rewardReferral, type ReferralItem, type RewardInput } from '@/services/referrals-service';
 import { getFeesOverview } from '@/services/fees-service';
 import { getMemberDetail, listMemberTable } from '@/services/members-service';
-import { addMember, checkInMember, getCheckInData, type AddMemberInput } from '@/services/mutations-service';
-import { getMemberPaymentContext, getReceipt, getReceiptSettings, listReceipts, takePayment, voidPayment, type Receipt, type TakePaymentInput } from '@/services/payments-service';
+import { addMember, checkInMember, getCheckInData, getPlanOptions, type AddMemberInput } from '@/services/mutations-service';
+import { getMemberPaymentContext, getPublicReceipt, getReceipt, getReceiptSettings, listReceipts, takePayment, voidPayment, type Receipt, type TakePaymentInput } from '@/services/payments-service';
+import { markSnapshotStale } from '@/data/snapshot';
+import { inviteFrontDesk, listStaff } from '@/services/staff-service';
+import { useAuth } from '@/app/auth-context';
 import { useGymId } from '@/app/config-context';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -37,9 +40,12 @@ export { PRODUCT_CATEGORIES };
 export type { Audience, AudiencePerson, OfferInput, OfferItem } from '@/services/offers-service';
 export type { MemberListItem } from '@/services/member-stats';
 export type { MemberDetail, PaymentItem, ReminderItem } from '@/services/members-service';
-export { PLAN_OPTIONS, CHECKIN_COOLDOWN_HOURS } from '@/services/mutations-service';
+export { CHECKIN_COOLDOWN_HOURS } from '@/services/mutations-service';
+export type { PlanOption } from '@/services/mutations-service';
+export type { NewEventInput } from '@/services/leads-service';
 export type { AddMemberInput, CheckInCandidate, CheckInData, CheckInResult, PayMethod } from '@/services/mutations-service';
 export type { Receipt, ReceiptView, TakePaymentInput } from '@/services/payments-service';
+export type { StaffMember } from '@/services/staff-service';
 export type { PaymentMode, Quote, QuoteLine } from '@/lib/payment-quote';
 export type { MemberStatus, MemberSummary, EventSummary, SeriesPoint } from '@shared/services/types';
 
@@ -53,8 +59,10 @@ export function useMemberIndex(enabled = true) {
   return useQueryAsync([gymId, 'member-index', enabled], () => (enabled ? getMemberIndex(gymId) : Promise.resolve([])));
 }
 
+/** The signed-in staff member (the demo owner with mock data). */
 export function useOwnerProfile() {
-  return getOwnerProfile(useGymId());
+  const gymId = useGymId();
+  return useAuth().profile ?? getOwnerProfile(gymId);
 }
 
 export function useMemberTable() {
@@ -133,8 +141,18 @@ function useWrite<I, O>(fn: (gymId: ReturnType<typeof useGymId>, input: I) => Pr
     mutationFn: (input: I) => fn(gymId, input),
     // Refresh every cached page for this gym, not just the one on screen, so going back to a
     // list after a change never shows its old copy (cost: one background refetch per visited page).
-    onSuccess: () => client.invalidateQueries({ queryKey: [gymId], refetchType: 'all' }),
+    // With the database source the shared snapshot reloads once and every page reads from it.
+    onSuccess: () => {
+      markSnapshotStale(gymId);
+      return client.invalidateQueries({ queryKey: [gymId], refetchType: 'all' });
+    },
   });
+}
+
+/** Membership plans this gym sells (the demo's four, or the gym's own from the database). */
+export function usePlans() {
+  const gymId = useGymId();
+  return useQueryAsync([gymId, 'plans'], () => getPlanOptions(gymId));
 }
 
 export const useAddMember = () => useWrite<AddMemberInput, { id: string; receiptId: string | null }>(addMember);
@@ -145,6 +163,12 @@ export const useCheckIn = () => useWrite<string, Awaited<ReturnType<typeof check
 export function useReceipts() {
   const gymId = useGymId();
   return useQueryAsync([gymId, 'receipts'], () => listReceipts(gymId));
+}
+
+/** The receipt behind a public link (no login): /r/<token>. */
+export function usePublicReceipt(token: string) {
+  const gymId = useGymId();
+  return useQueryAsync([gymId, 'public-receipt', token], () => getPublicReceipt(gymId, token));
 }
 
 export function useReceipt(id: string) {
@@ -179,13 +203,17 @@ export const useCreateInquiry = () => useWrite<NewInquiryInput, { id: string }>(
 export const useSetInquiryStatus = () => useWrite<{ id: string; status: InquiryStatus }, void>(setInquiryStatus);
 export const useMarkInquiryRead = () => useWrite<string, void>(markInquiryRead);
 
-/** Counts a visit to the public lead form (once per mount). */
-export function useRecordLeadView() {
+/** Counts a visit to the public lead form (once per mount), by channel (?src=). */
+export function useRecordLeadView(channel: string | null = null) {
   const gymId = useGymId();
   useEffect(() => {
-    void recordLeadView(gymId);
-  }, [gymId]);
+    void recordLeadView(gymId, channel).catch(() => {});
+  }, [gymId, channel]);
 }
+
+/** Log a reminder after the owner opened its WhatsApp link. */
+export const useLogReminder = () => useWrite<{ memberId: string; kind: ReminderKind; channel?: 'WhatsApp' | 'SMS' }, void>(logReminder);
+export const useCreateEvent = () => useWrite<NewEventInput, { id: string }>(createEvent);
 
 /**
  * Demo: lead-form submissions and form edits made in another tab arrive here through
@@ -204,6 +232,13 @@ export function useDemoSync() {
     [gymId, client],
   );
 }
+
+export function useStaff() {
+  const gymId = useGymId();
+  return useQueryAsync([gymId, 'staff'], () => listStaff(gymId));
+}
+
+export const useInviteFrontDesk = () => useWrite<{ name: string; email: string }, void>(inviteFrontDesk);
 
 export function useReferrals() {
   const gymId = useGymId();

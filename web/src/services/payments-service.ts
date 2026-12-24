@@ -3,10 +3,13 @@
  * goes through here, so days, dues, collections and receipts always agree.
  * TODO: POST /payments (server allocates the receipt number atomically).
  */
-import { GYMS } from '@shared/config/gyms';
+import * as remote from '@/data/remote-writes';
+import { markSnapshotStale, ready } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
+import { demoGym } from '@shared/config/gyms';
 import type { GymId } from '@shared/config/gym-config.types';
 import { daysBetween, memberStatus } from '@shared/services/derive';
-import { MEMBERSHIP_PLANS, type MemberRow, type MembershipPlanId } from '@shared/services/mock/db';
+import { planOf, type MemberRow, type MembershipPlanId } from '@shared/services/mock/db';
 import { latency } from '@shared/services/network';
 
 import { creditAdjustments, financialYear, quotePayment, type PaymentMode, type Quote, type QuoteMember } from '@/lib/payment-quote';
@@ -45,7 +48,7 @@ export function quoteMemberFor(store: WebStore, m: MemberRow): QuoteMember {
     endOn: m.endOn,
     price: m.price,
     paidAmount: m.paidAmount,
-    planName: MEMBERSHIP_PLANS[m.planId].name,
+    planName: planOf(m.planId).name,
     carried: carriedBalance(db, m.id),
   };
 }
@@ -120,12 +123,18 @@ export function applyPayment(
 }
 
 export async function takePayment(gymId: GymId, input: TakePaymentInput): Promise<Receipt> {
+  if (isSupabase()) {
+    // The server recomputes this same quote from the database and writes it in one transaction.
+    const { receiptId } = await remote.recordPayment(gymId, 'take', input);
+    markSnapshotStale(gymId);
+    return remote.fetchReceipt(receiptId!);
+  }
   await latency(350);
   const s = getStore(gymId);
   const m = s.db.members.find((x) => x.id === input.memberId);
   if (!m) throw new Error('Member not found');
   const planId = input.planId ?? m.planId;
-  const plan = { id: planId, ...MEMBERSHIP_PLANS[planId] };
+  const plan = planOf(planId);
   const credits = input.mode === 'renew' ? s.credits.filter((c) => c.memberId === m.id && !c.usedOnReceipt && input.creditIds?.includes(c.id)) : [];
   const credit = creditAdjustments(credits, plan.price);
   const offer = input.mode === 'renew' && input.offerId ? validateOfferUse(gymId, input.offerId, { planId, kind: 'renew' }) : null;
@@ -161,6 +170,11 @@ export function canVoid(gymId: GymId, receipt: Receipt): boolean {
 
 /** Undo a payment: restore the member's previous term and balance and drop the payment. The receipt stays, marked void. */
 export async function voidPayment(gymId: GymId, receiptId: string): Promise<Receipt> {
+  if (isSupabase()) {
+    await remote.voidPayment(receiptId);
+    markSnapshotStale(gymId);
+    return remote.fetchReceipt(receiptId);
+  }
   await latency(300);
   const s = getStore(gymId);
   const r = s.receipts.find((x) => x.id === receiptId);
@@ -181,24 +195,42 @@ export async function voidPayment(gymId: GymId, receiptId: string): Promise<Rece
   return r;
 }
 
+/** Name and contact printed on receipts: from the loaded gym (backend) or the demo fixture. */
+export function gymInfo(gymId: GymId, s: WebStore): ReceiptView['gym'] {
+  if (s.gym) return { name: s.gym.name, address: s.gym.address, phone: s.gym.phone, monogram: s.gym.monogram };
+  const g = demoGym(gymId);
+  return { name: g?.name ?? 'Gym', address: g?.contact.address ?? '', phone: g?.contact.phone ?? '', monogram: g?.logo.monogram ?? 'G' };
+}
+
 export type ReceiptView = Receipt & { canVoid: boolean; gym: { name: string; address: string; phone: string; monogram: string } };
 
+/** A receipt by its public link id: the unguessable token (backend) or the receipt id (demo). No login needed. */
+export async function getPublicReceipt(gymId: GymId, token: string): Promise<ReceiptView | null> {
+  if (isSupabase()) {
+    if (!/^[0-9a-f-]{36}$/i.test(token)) return null;
+    return remote.getPublicReceipt(token);
+  }
+  return getReceipt(gymId, token);
+}
+
 export async function getReceipt(gymId: GymId, id: string): Promise<ReceiptView | null> {
+  await ready(gymId);
   await latency(200);
   const s = getStore(gymId);
   const r = s.receipts.find((x) => x.id === id);
   if (!r) return null;
-  const g = GYMS[gymId];
-  return { ...r, canVoid: canVoid(gymId, r), gym: { name: g.name, address: g.contact.address, phone: g.contact.phone, monogram: g.logo.monogram } };
+  return { ...r, canVoid: canVoid(gymId, r), gym: gymInfo(gymId, s) };
 }
 
 export async function listReceipts(gymId: GymId): Promise<{ today: string; rows: Receipt[] }> {
+  await ready(gymId);
   await latency(300);
   const s = getStore(gymId);
   return { today: s.db.today, rows: [...s.receipts].reverse() };
 }
 
 export async function getMemberPaymentContext(gymId: GymId, memberId: string) {
+  await ready(gymId);
   await latency(150);
   const s = getStore(gymId);
   const m = s.db.members.find((x) => x.id === memberId);
@@ -209,6 +241,7 @@ export async function getMemberPaymentContext(gymId: GymId, memberId: string) {
     credits: s.credits.filter((c) => c.memberId === m.id && !c.usedOnReceipt),
     offers: liveOffers(gymId),
     planId: m.planId,
+    currentPlan: planOf(m.planId),
     name: `${m.firstName} ${m.lastName}`,
     firstName: m.firstName,
     phone: m.phone,
@@ -216,6 +249,7 @@ export async function getMemberPaymentContext(gymId: GymId, memberId: string) {
 }
 
 export async function getReceiptSettings(gymId: GymId) {
+  await ready(gymId);
   const s = getStore(gymId);
   return { ...s.settings, nextNumber: `${s.settings.receiptPrefix}/${financialYear(s.db.today)}/${String((s.receiptCounters.get(financialYear(s.db.today)) ?? 0) + 1).padStart(4, '0')}` };
 }

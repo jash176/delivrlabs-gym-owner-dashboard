@@ -25,10 +25,9 @@ export function PublicLeadFormPage() {
   const submit = useSubmitLead();
   const [done, setDone] = useState(false);
   const inquiries = useFeature('owner_inquiries');
-  useRecordLeadView();
-
   const src = params.get('src');
   const channel: Channel | null = (CHANNELS as readonly string[]).includes(src ?? '') ? (src as Channel) : null;
+  useRecordLeadView(channel);
   const refCode = params.get('ref')?.toUpperCase() ?? null;
   const referrer = useReferrerName(refCode);
   const brand = { name: gym.name, shortName: gym.shortName, monogram: gym.logo.monogram, whatsapp: gym.contact.whatsapp };

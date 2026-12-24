@@ -2,8 +2,11 @@
  * Shareable lead capture form. Submissions become inquiries (source "Lead form").
  * TODO: public POST /gyms/:slug/leads with rate limiting; config from GET /gyms/:slug/lead-form.
  */
+import * as remote from '@/data/remote-writes';
+import { markSnapshotStale, ready } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
 import type { GymId } from '@shared/config/gym-config.types';
-import { GYMS } from '@shared/config/gyms';
+import { demoGym } from '@shared/config/gyms';
 import { latency } from '@shared/services/network';
 
 import { addDaysISO } from '@/lib/dates';
@@ -36,10 +39,18 @@ export const INTEREST_OPTIONS = ['Weight loss', 'Strength', 'Yoga', 'Personal tr
 export const CHANNELS = ['instagram', 'whatsapp', 'google', 'poster'] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-export function defaultLeadForm(gymId: GymId): LeadFormConfig {
-  const g = GYMS[gymId];
+const getLoadedGymName = (gymId: GymId) => {
+  try {
+    return getStore(gymId).gym?.shortName;
+  } catch {
+    return undefined;
+  }
+};
+
+export function defaultLeadForm(gymId: GymId, shortName?: string): LeadFormConfig {
+  const name = shortName ?? demoGym(gymId)?.shortName ?? getLoadedGymName(gymId);
   return {
-    headline: `Start your journey at ${g?.shortName ?? 'our gym'}`,
+    headline: `Start your journey at ${name ?? 'our gym'}`,
     intro: 'Leave your details and our team will call you to book a free trial session.',
     thanks: 'Thanks! We’ll call you within a day to set up your free trial.',
     fields: { email: 'off', age: 'optional', gender: 'off', interest: 'optional', preferredTime: 'optional', heardFrom: 'off', message: 'optional', referredBy: 'optional' },
@@ -51,11 +62,20 @@ const subsKey = (gymId: string) => `lead-submissions:${gymId}`;
 const viewsKey = (gymId: string) => `lead-views:${gymId}`;
 
 export async function getLeadForm(gymId: GymId): Promise<LeadFormConfig> {
+  if (isSupabase()) {
+    // Public RPC: works for the anonymous lead-form page and for staff alike.
+    return (await remote.getLeadForm(gymId)) ?? defaultLeadForm(gymId);
+  }
   await latency(150);
   return hasWindow ? readJSON(formKey(gymId), defaultLeadForm(gymId)) : defaultLeadForm(gymId);
 }
 
 export async function saveLeadForm(gymId: GymId, config: LeadFormConfig): Promise<LeadFormConfig> {
+  if (isSupabase()) {
+    await remote.saveLeadForm(gymId, config);
+    markSnapshotStale(gymId);
+    return config;
+  }
   await latency(250);
   if (hasWindow) writeJSON(formKey(gymId), config);
   broadcast({ type: 'lead-form', gymId });
@@ -110,12 +130,17 @@ export function ingestSubmission(gymId: GymId, sub: LeadSubmission) {
 
 /** Replays submissions saved by other tabs (demo) into this tab's data. */
 export function syncSubmissions(gymId: GymId) {
-  if (!hasWindow) return;
+  if (!hasWindow || isSupabase()) return;
   for (const sub of readJSON<LeadSubmission[]>(subsKey(gymId), [])) ingestSubmission(gymId, sub);
 }
 
 /** Public: called by the form page. */
 export async function submitLead(gymId: GymId, input: Omit<LeadSubmission, 'id' | 'submittedOn'>): Promise<{ id: string }> {
+  if (isSupabase()) {
+    // Rate limits, duplicate check and the referrer link happen in the database (submit_lead).
+    const id = await remote.submitLead(gymId, { name: input.name, phone: input.phone, channel: input.channel, refCode: input.refCode, values: input.values });
+    return { id };
+  }
   await latency(400);
   const today = getStore(gymId).db.today;
   const sub: LeadSubmission = { ...input, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, submittedOn: today };
@@ -125,7 +150,11 @@ export async function submitLead(gymId: GymId, input: Omit<LeadSubmission, 'id' 
   return { id: sub.id };
 }
 
-export async function recordLeadView(gymId: GymId) {
+export async function recordLeadView(gymId: GymId, channel?: string | null) {
+  if (isSupabase()) {
+    await remote.recordLeadView(gymId, channel ?? null);
+    return;
+  }
   if (!hasWindow) return;
   writeJSON(viewsKey(gymId), readJSON<number>(viewsKey(gymId), 0) + 1);
 }
@@ -133,6 +162,7 @@ export async function recordLeadView(gymId: GymId) {
 export type LeadStats = { views: number; submissions: number; converted: number; byChannel: Record<string, number> };
 
 export async function getLeadStats(gymId: GymId): Promise<LeadStats> {
+  await ready(gymId);
   await latency(150);
   syncSubmissions(gymId);
   const s = getStore(gymId);
@@ -143,7 +173,7 @@ export async function getLeadStats(gymId: GymId): Promise<LeadStats> {
     byChannel[ch] = (byChannel[ch] ?? 0) + 1;
   }
   return {
-    views: hasWindow ? readJSON<number>(viewsKey(gymId), 0) : 0,
+    views: isSupabase() ? (s.leadViews ?? 0) : hasWindow ? readJSON<number>(viewsKey(gymId), 0) : 0,
     submissions: fromForm.length,
     converted: fromForm.filter((q) => q.status === 'converted').length,
     byChannel,

@@ -1,0 +1,18 @@
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.feature:last-child {
+  border-bottom: 0;
+}
+.featureName {
+  font-size: var(--type-body-sm);
+  font-weight: 600;
+}
+.featureControl {
+  grid-column: 1 / -1;
+}

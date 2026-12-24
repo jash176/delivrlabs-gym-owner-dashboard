@@ -1,8 +1,8 @@
 import type { Formatters } from '@/hooks/use-format';
 import type { Receipt } from '@/hooks/use-data';
 
-/** Public link to a receipt (members open it from WhatsApp). */
-export const receiptUrl = (id: string) => `${window.location.origin}/r/${id}`;
+/** Public link to a receipt (members open it from WhatsApp): its unguessable token when it has one. */
+export const receiptUrl = (r: { id: string; publicToken?: string }) => `${window.location.origin}/r/${r.publicToken ?? r.id}`;
 
 /** Short WhatsApp message for a receipt. */
 export function receiptMessage(r: Receipt, gymName: string, fmt: Formatters): string {
@@ -12,7 +12,7 @@ export function receiptMessage(r: Receipt, gymName: string, fmt: Formatters): st
     `Hi ${first}, thank you for your payment of ${fmt.money(r.paid)} (${r.method}).`,
     term?.period ? `${term.label}: ${fmt.date(term.period.startOn)} to ${fmt.date(term.period.endOn)}.` : '',
     r.balanceAfter ? `Balance remaining: ${fmt.money(r.balanceAfter)}.` : '',
-    `Receipt ${r.number}: ${receiptUrl(r.id)}`,
+    `Receipt ${r.number}: ${receiptUrl(r)}`,
     `– ${gymName}`,
   ];
   return parts.filter(Boolean).join('\n');

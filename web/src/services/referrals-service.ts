@@ -3,8 +3,13 @@
  * → ready (the new member made their first payment) → rewarded / declined (the owner decides).
  * TODO: /referrals endpoints.
  */
+import * as remote from '@/data/remote-writes';
+import { ready, reloadSnapshot } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
 import type { GymId } from '@shared/config/gym-config.types';
 import { hashString } from '@shared/lib/hash';
+
+import { referralCodeFor } from '@/lib/referral-code';
 import { daysBetween, memberStatus } from '@shared/services/derive';
 import { createRng } from '@shared/services/mock/rng';
 import { latency } from '@shared/services/network';
@@ -13,16 +18,16 @@ import { addDaysISO } from '@/lib/dates';
 
 import { getStore, onStoreBuilt, type MemberCredit, type Referral, type RewardChoice, type WebStore } from './store';
 
-const initials = (first: string, last: string) => `${first[0] ?? ''}${last[0] ?? ''}`.toUpperCase();
-
-/** Short, stable code per member for their personal link, e.g. "AK4F". */
-export function referralCodeFor(gymId: string, m: { id: string; firstName: string; lastName: string }) {
-  return `${initials(m.firstName, m.lastName)}${(hashString(`${gymId}:${m.id}`) % 1296).toString(36).toUpperCase().padStart(2, '0')}`;
+/** A member's referral code: stored on the member (database) or derived (demo). */
+export function memberReferralCode(gymId: string, m: { id: string; firstName: string; lastName: string; referralCode?: string }) {
+  return m.referralCode ?? referralCodeFor(gymId, m);
 }
+
+export { referralCodeFor };
 
 function memberByCode(s: WebStore, code: string) {
   const c = code.toUpperCase();
-  return s.db.members.find((m) => referralCodeFor(s.db.gymId, m) === c);
+  return s.db.members.find((m) => memberReferralCode(s.db.gymId, m) === c);
 }
 
 const digits = (p: string) => p.replace(/\D/g, '').slice(-10);
@@ -129,6 +134,7 @@ export type ReferralsOverview = {
 };
 
 export async function getReferrals(gymId: GymId): Promise<ReferralsOverview> {
+  await ready(gymId);
   await latency(300);
   const s = getStore(gymId);
   const rows = s.referrals.map((r) => toItem(s, r)).reverse();
@@ -158,6 +164,14 @@ export type RewardInput = { referralId: string; choice: RewardChoice; note?: str
  * if it has ended they wait as a credit for the next renewal. ₹ and % become a credit for the next renewal.
  */
 export async function rewardReferral(gymId: GymId, input: RewardInput): Promise<ReferralItem> {
+  if (isSupabase()) {
+    await remote.rewardReferral(input.referralId, input.choice, input.note?.trim() ?? '');
+    await reloadSnapshot(gymId);
+    const s = getStore(gymId);
+    const r = s.referrals.find((x) => x.id === input.referralId);
+    if (!r) throw new Error('Referral not found');
+    return toItem(s, r);
+  }
   await latency(300);
   const s = getStore(gymId);
   const r = s.referrals.find((x) => x.id === input.referralId);
@@ -203,6 +217,7 @@ export type MemberReferralInfo = {
 };
 
 export async function getMemberReferrals(gymId: GymId, memberId: string): Promise<MemberReferralInfo | null> {
+  await ready(gymId);
   await latency(150);
   const s = getStore(gymId);
   const m = s.db.members.find((x) => x.id === memberId);
@@ -210,7 +225,7 @@ export async function getMemberReferrals(gymId: GymId, memberId: string): Promis
   const by = s.referrals.find((r) => r.memberId === memberId);
   const byItem = by ? toItem(s, by) : null;
   return {
-    code: referralCodeFor(gymId, m),
+    code: memberReferralCode(gymId, m),
     referredBy: byItem ? { referralId: byItem.id, memberId: byItem.referrerId, name: byItem.referrerName } : null,
     referrals: s.referrals.filter((r) => r.referrerId === memberId).map((r) => toItem(s, r)).reverse(),
     credits: s.credits.filter((c) => c.memberId === memberId && !c.usedOnReceipt),
@@ -219,6 +234,9 @@ export async function getMemberReferrals(gymId: GymId, memberId: string): Promis
 
 /** Public: first name of the member behind a referral code (shown on the lead form). */
 export async function resolveReferralCode(gymId: GymId, code: string): Promise<string | null> {
+  if (isSupabase()) {
+    return remote.resolveReferralCode(gymId, code);
+  }
   const m = memberByCode(getStore(gymId), code);
   return m ? m.firstName : null;
 }

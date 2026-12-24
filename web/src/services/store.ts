@@ -3,9 +3,12 @@
  * One store per gym per day, created lazily next to `getDb`. In-memory: resets on reload.
  * TODO: each collection becomes a Supabase table.
  */
-import { GYMS } from '@shared/config/gyms';
-import type { GymId } from '@shared/config/gym-config.types';
-import { getDb, MEMBERSHIP_PLANS, type MemberRow, type MockDb } from '@shared/services/mock/db';
+import { demoGym } from '@shared/config/gyms';
+import { getDb, planOf, type MemberRow, type MembershipPlan, type MockDb } from '@shared/services/mock/db';
+
+import { loadedStore } from '@/data/snapshot';
+import { isSupabase } from '@/data/source';
+import type { LeadFormConfig } from './lead-form-service';
 
 import type { OfferLike } from '@/lib/offers';
 import { financialYear, type QuoteLine } from '@/lib/payment-quote';
@@ -43,6 +46,8 @@ export type Receipt = {
   taxLines: { label: string; amount: number }[];
   /** Offer redeemed on this receipt, if any. */
   offerId?: string | null;
+  /** Unguessable id for the public link (backend only; the demo links by id). */
+  publicToken?: string;
 };
 
 export type Offer = OfferLike & { message: string; createdOn: string };
@@ -166,11 +171,21 @@ export type WebStore = {
   onLeadIngested?: (inquiryId: string, meta: InquiryMeta) => void;
   /** Hook for a manually added inquiry (referrals attach the chosen referrer). */
   onInquiryCreated?: (inquiryId: string, referrerId: string | null) => void;
+  // Set only on snapshots loaded from the backend (src/data/supabase-source.ts):
+  /** The gym's database id (the app keys gyms by slug). */
+  gymUuid?: string;
+  /** Plans on sale now, in display order. */
+  planOptions?: MembershipPlan[];
+  leadForm?: LeadFormConfig | null;
+  leadViews?: number;
+  gym?: { name: string; shortName: string; address: string; phone: string; monogram: string };
+  /** Member ids booked per event. */
+  eventBookings?: Map<string, string[]>;
 };
 
 const stores = new Map<string, WebStore>();
 
-const prefixFor = (gymId: string) => (GYMS[gymId as GymId]?.logo.monogram ?? 'GYM').toUpperCase();
+const prefixFor = (gymId: string) => (demoGym(gymId)?.logo.monogram ?? 'GYM').toUpperCase();
 
 export function nextReceiptNumber(s: WebStore, onDate: string): string {
   const fy = financialYear(onDate);
@@ -212,7 +227,7 @@ function build(gymId: string, db: MockDb): WebStore {
       memberId: p.memberId,
       customerName: m ? `${m.firstName} ${m.lastName}` : 'Member',
       customerPhone: m?.phone ?? '',
-      lines: [{ kind: 'term', label: `${MEMBERSHIP_PLANS[p.planId].name} membership`, amount: p.amount }],
+      lines: [{ kind: 'term', label: `${planOf(p.planId).name} membership`, amount: p.amount }],
       total: p.amount,
       paid: p.amount,
       method: p.method,
@@ -238,6 +253,12 @@ export function onStoreBuilt(hook: SeedHook) {
 
 /** The store for a gym, tied to the same day's mock DB instance. */
 export function getStore(gymId: string): WebStore {
+  if (isSupabase()) {
+    // Loaded by `ready(gymId)` at the top of every service call.
+    const loaded = loadedStore(gymId);
+    if (!loaded) throw new Error(`Data for "${gymId}" is not loaded yet`);
+    return loaded;
+  }
   const db = getDb(gymId);
   const key = `${gymId}:${db.today}`;
   let s = stores.get(key);

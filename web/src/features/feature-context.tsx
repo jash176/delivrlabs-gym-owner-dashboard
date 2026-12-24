@@ -6,10 +6,17 @@ import { resolveFeatures, type FeatureState } from '@shared/features/resolve-fea
 
 const FeatureContext = createContext<Record<FeatureKey, FeatureState> | null>(null);
 
-/** Resolves every flag once per config. The web app is owner-only, so there is no role. */
-export function FeatureProvider({ config, children }: { config: GymConfig; children: ReactNode }) {
+/**
+ * Resolves every flag once per config. Front-desk staff never see revenue analytics, whatever
+ * the plan: the same `hidden` state an override gives, so every gate already handles it.
+ */
+export function FeatureProvider({ config, role = 'owner', children }: { config: GymConfig; role?: 'owner' | 'front_desk' | null; children: ReactNode }) {
   const { plan, featureOverrides } = config;
-  const states = useMemo(() => resolveFeatures(plan, featureOverrides), [plan, featureOverrides]);
+  const states = useMemo(() => {
+    const s = resolveFeatures(plan, featureOverrides);
+    if (role === 'front_desk') s.owner_revenue_analytics = 'hidden';
+    return s;
+  }, [plan, featureOverrides, role]);
   return <FeatureContext.Provider value={states}>{children}</FeatureContext.Provider>;
 }
 
