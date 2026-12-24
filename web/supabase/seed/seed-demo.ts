@@ -43,6 +43,10 @@ const url = process.env.SUPABASE_URL ?? local.API_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? local.SERVICE_ROLE_KEY;
 if (!url || !serviceKey) throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY, or run `supabase start` first.');
 
+// The well-known demo password is for a local stack only; anywhere else, passwords must be given.
+const isLocal = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(url);
+if (!isLocal && (!process.env.SEED_PASSWORD || !process.env.SEED_ADMIN_PASSWORD))
+  throw new Error('Seeding a non-local database needs SEED_PASSWORD and SEED_ADMIN_PASSWORD (demo data does not belong in production).');
 const PASSWORD = process.env.SEED_PASSWORD ?? 'demo-pass-2026';
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@gymadmin.test';
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? PASSWORD;

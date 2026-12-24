@@ -43,6 +43,13 @@ type Body = { gymId: string } & ({ kind: 'take'; input: TakeInput } | { kind: 'a
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+/** A start date the owner could reasonably pick: a valid date within [from, to]. */
+function checkStart(startOn: string | undefined, from: string, to: string): void {
+  if (startOn === undefined || startOn === '') return;
+  if (!ISO.test(startOn) || Number.isNaN(Date.parse(`${startOn}T00:00:00Z`))) throw new HttpError(400, 'Pick a valid start date');
+  if (startOn < from || startOn > to) throw new HttpError(400, 'The start date is too far from today');
+}
+
 async function one<T>(q: PromiseLike<{ data: T | null; error: { message: string } | null }>, notFound: string): Promise<T> {
   const { data, error } = await q;
   if (error) throw new HttpError(400, error.message);
@@ -83,6 +90,9 @@ async function loadOffer(admin: SupabaseClient, gymId: string, offerId: string, 
 async function takePayment(admin: SupabaseClient, gymId: string, today: string, input: TakeInput, receivedBy: string) {
   if (input.mode !== 'renew' && input.mode !== 'balance') throw new HttpError(400, 'Unknown payment type');
   const m = await one<Record<string, unknown>>(admin.from('members').select('*').eq('gym_id', gymId).eq('id', input.memberId).maybeSingle(), 'Member not found');
+  // A renewal starts around today or when the running term ends (a month of slack either way).
+  const latest = (m.end_on as string) > today ? (m.end_on as string) : today;
+  if (input.mode === 'renew') checkStart(input.startOn, addDaysISO(today, -31), addDaysISO(latest, 31));
   const { data: bal } = await admin.from('member_balances').select('carried').eq('member_id', m.id).maybeSingle();
   const carried = bal?.carried ?? 0;
   const current = await loadPlan(admin, gymId, m.plan_id as string, false);
@@ -149,6 +159,7 @@ async function addMember(admin: SupabaseClient, gymId: string, today: string, in
   if ((input.phone ?? '').replace(/\D/g, '').length < 10) throw new HttpError(400, 'Enter a valid phone number');
   if (!ISO.test(input.birthday ?? '')) throw new HttpError(400, 'Add a birthday');
   if (!ISO.test(input.startOn ?? '')) throw new HttpError(400, 'Pick a start date');
+  checkStart(input.startOn, addDaysISO(today, -60), addDaysISO(today, 60));
   if (input.gender !== 'M' && input.gender !== 'F') throw new HttpError(400, 'Pick a gender');
   const plan = await loadPlan(admin, gymId, input.planId, true);
   // The referrer and inquiry must belong to this gym (the database checks again).

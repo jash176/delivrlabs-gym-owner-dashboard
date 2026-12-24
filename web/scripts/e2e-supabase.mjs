@@ -14,6 +14,7 @@
  *   node scripts/e2e-supabase.mjs [screenshotDir]
  */
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
 import { createClient } from '@supabase/supabase-js';
@@ -24,7 +25,8 @@ mkdirSync(OUT, { recursive: true });
 const APP = 'http://localhost:5180';
 const GYM = 'http://testgym.localhost:5180';
 const MAILPIT = 'http://127.0.0.1:54324';
-const OWNER = { name: 'Tara Gill', email: 'owner@testgym.test', password: 'testgym-pass-1' };
+// A fresh password per run for the throwaway test owner.
+const OWNER = { name: 'Tara Gill', email: 'owner@testgym.test', password: randomUUID() };
 const ADMIN = { email: process.env.SEED_ADMIN_EMAIL ?? 'admin@gymadmin.test', password: process.env.SEED_ADMIN_PASSWORD ?? 'demo-pass-2026' };
 
 const env = Object.fromEntries(

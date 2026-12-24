@@ -165,3 +165,31 @@ describe('hardening', () => {
     expect((await service.from('referrals').select('id').eq('referrer_id', zfMember.id).eq('gym_id', ironPeak)).data).toEqual([]);
   });
 });
+
+describe('owner-only decisions and limits', () => {
+  it('front desk cannot void payments, save offers or reward referrals', async () => {
+    const rc = (await service.from('receipts').select('id').eq('gym_id', ironPeak).eq('voided', false).limit(1).single()).data!;
+    expect((await desk.rpc('void_payment', { p_receipt_id: rc.id })).error?.message).toMatch(/Only the gym owner/);
+    expect((await desk.rpc('save_offer', { p_gym_id: ironPeak, p: { title: 'x', code: 'DESK1', type: 'amount', value: 100, validFrom: '2026-12-24', validTo: '2026-12-31', forNew: true, forRenewals: true } })).error?.message).toMatch(/Only the gym owner/);
+    const ref = (await service.from('referrals').select('id').eq('gym_id', ironPeak).in('status', ['lead', 'joined', 'ready']).limit(1).single()).data!;
+    expect((await desk.rpc('reward_referral', { p_referral_id: ref.id, p_choice: { type: 'days', days: 30 }, p_note: '' })).error?.message).toMatch(/Only the gym owner/);
+    expect((await owner.rpc('reward_referral', { p_referral_id: ref.id, p_choice: { type: 'amount', amount: 5_000_000 }, p_note: '' })).error?.message).toMatch(/too large/);
+  });
+
+  it('an owner cannot change an existing staff member’s role by re-inviting them', async () => {
+    const r = await owner.functions.invoke('platform-invite-staff', {
+      body: { gymId: ironPeak, email: 'frontdesk@ironpeak.fit', name: 'Desk', role: 'front_desk', redirectTo: 'http://localhost:5180/set-password' },
+    });
+    expect(r.error).toBeTruthy();
+    const deskId = (await desk.auth.getUser()).data.user!.id;
+    expect((await service.from('gym_staff').select('role').eq('gym_id', ironPeak).eq('user_id', deskId).single()).data!.role).toBe('front_desk');
+  });
+
+  it('rejects a renewal start date far from today', async () => {
+    const m = (await service.from('members').select('id, start_on, end_on').eq('gym_id', ironPeak).order('code').limit(1).single()).data!;
+    const r = await owner.functions.invoke('record-payment', { body: { gymId: ironPeak, kind: 'take', input: { memberId: m.id, mode: 'renew', startOn: '2019-01-01', amount: 100, method: 'UPI' } } });
+    expect(r.error).toBeTruthy();
+    const after = (await service.from('members').select('start_on, end_on').eq('id', m.id).single()).data!;
+    expect(after).toEqual({ start_on: m.start_on, end_on: m.end_on });
+  });
+});
