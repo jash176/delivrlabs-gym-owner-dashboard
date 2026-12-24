@@ -31,6 +31,10 @@ export function BarChart({
   const barW = Math.max(6, Math.min(44, slot * 0.56));
   // Thin out axis labels when bars get narrow; the highlighted bar always keeps its label.
   const labelEvery = slot > 0 && slot < 30 ? Math.ceil(30 / slot) : 1;
+  // Value labels need more room; on narrow charts keep only the highlighted and tallest bars'
+  // (the chart's aria-label still summarises every value).
+  const tallest = data.reduce((best, d, i) => (d.value > (data[best]?.value ?? -Infinity) ? i : best), 0);
+  const allValues = slot === 0 || slot >= 42;
 
   return (
     <div ref={ref} className={styles.chart} style={{ height }}>
@@ -49,7 +53,7 @@ export function BarChart({
                   className={active ? `${styles.bar} ${styles.barActive}` : styles.bar}
                   d={h > 0 ? `M${x},${y + h} V${y + r} Q${x},${y} ${x + r},${y} H${x + barW - r} Q${x + barW},${y} ${x + barW},${y + r} V${y + h} Z` : ''}
                 />
-                {showValues ? (
+                {showValues && (allValues || active || i === tallest) ? (
                   <text
                     className={active ? `${styles.valueLabel} ${styles.valueLabelActive}` : styles.valueLabel}
                     x={x + barW / 2}

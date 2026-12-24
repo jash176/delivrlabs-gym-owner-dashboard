@@ -168,3 +168,9 @@
     max-width: none;
   }
 }
+
+@media (max-width: 767px) {
+  .billTo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

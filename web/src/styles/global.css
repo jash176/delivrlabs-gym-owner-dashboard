@@ -68,6 +68,14 @@ body {
   min-height: 100vh;
 }
 
+/* Phones: tighter page gutter and a shorter top bar. */
+@media (max-width: 767px) {
+  :root {
+    --gutter: 16px;
+    --topbar-height: 56px;
+  }
+}
+
 h1,
 h2,
 h3,

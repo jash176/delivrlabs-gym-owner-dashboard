@@ -115,3 +115,26 @@
     display: none;
   }
 }
+
+/* Phone and tablet: let wide tables scroll sideways instead of clipping columns. */
+@media (max-width: 1023px) {
+  .wrap {
+    overflow-x: auto;
+  }
+  .th {
+    position: static;
+  }
+}
+@media (max-width: 767px) {
+  .thInner,
+  .sortBtn {
+    padding: 0 12px;
+  }
+  .td,
+  .compact .td {
+    padding: 10px 12px;
+  }
+  .pager {
+    flex-wrap: wrap;
+  }
+}

@@ -228,3 +228,18 @@
   resize: vertical;
   line-height: 1.45;
 }
+
+/* Phone: segmented controls scroll sideways rather than push the page wide. */
+@media (max-width: 767px) {
+  .segmented {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+  .segment {
+    flex-shrink: 0;
+  }
+}

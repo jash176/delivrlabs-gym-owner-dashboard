@@ -1,6 +1,6 @@
-import { Bell, ChevronsLeft, ChevronsRight, Lock, LogOut, Search, Settings, WifiOff } from 'lucide-react';
+import { Bell, ChevronsLeft, ChevronsRight, Lock, LogOut, Menu, Search, Settings, WifiOff, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { NavLink, Outlet, useMatches, useNavigate } from 'react-router';
+import { NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router';
 
 import { useConfigState, useGym } from '@/app/config-context';
 import { Avatar, Monogram } from '@/components/ui/avatar';
@@ -22,29 +22,56 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 
 export function AppShell() {
   const roomy = useMediaQuery('(min-width: 1024px)');
+  const mobile = useMediaQuery('(max-width: 767px)');
   const [pref, setPref] = useStoredState<boolean | null>('gym-admin:sidebar-collapsed', null);
-  const collapsed = pref ?? !roomy;
+  // On phones the sidebar is an off-canvas drawer, always shown at full width.
+  const collapsed = mobile ? false : (pref ?? !roomy);
   const [paletteOpen, setPaletteOpen] = useState(false);
   useModKey('k', () => setPaletteOpen((o) => !o));
+  const { pathname } = useLocation();
+  // The drawer remembers the path it was opened on, so navigating (or growing past phone width) closes it.
+  const [drawerPath, setDrawerPath] = useState<string | null>(null);
+  const drawerOpen = mobile && drawerPath === pathname;
+  const setDrawerOpen = (open: boolean) => setDrawerPath(open ? pathname : null);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setDrawerPath(null);
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [drawerOpen]);
 
   // Lets fixed overlays outside the shell (the demo button) clear the sidebar.
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty('--sidebar-current', `var(${collapsed ? '--sidebar-collapsed' : '--sidebar-width'})`);
+    root.style.setProperty('--sidebar-current', mobile ? '0px' : `var(${collapsed ? '--sidebar-collapsed' : '--sidebar-width'})`);
     return () => {
       root.style.removeProperty('--sidebar-current');
     };
-  }, [collapsed]);
+  }, [collapsed, mobile]);
 
   return (
     <>
       <a href="#main" className="skipLink printHide">
         Skip to content
       </a>
-      <div data-shell className={[styles.shell, collapsed && styles.collapsed].filter(Boolean).join(' ')}>
-        <Sidebar collapsed={collapsed} onToggle={() => setPref(!collapsed)} />
+      <div data-shell className={[styles.shell, collapsed && styles.collapsed, mobile && styles.mobile, drawerOpen && styles.drawerOpen].filter(Boolean).join(' ')}>
+        {mobile ? <div className={styles.scrim} aria-hidden onClick={() => setDrawerOpen(false)} /> : null}
+        <Sidebar
+          id="app-sidebar"
+          collapsed={collapsed}
+          onToggle={() => setPref(!collapsed)}
+          drawer={mobile}
+          hidden={mobile && !drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+        />
         <div className={styles.column}>
-          <TopBar onSearch={() => setPaletteOpen(true)} />
+          <TopBar onSearch={() => setPaletteOpen(true)} onMenu={mobile ? () => setDrawerOpen(true) : undefined} menuOpen={drawerOpen} />
           <OfflineBanner />
           <main id="main" className={styles.main} tabIndex={-1}>
             <div className={styles.content}>
@@ -58,19 +85,53 @@ export function AppShell() {
   );
 }
 
-function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+function Sidebar({
+  id,
+  collapsed,
+  onToggle,
+  drawer,
+  hidden,
+  onClose,
+}: {
+  id: string;
+  collapsed: boolean;
+  onToggle: () => void;
+  drawer: boolean;
+  hidden: boolean;
+  onClose: () => void;
+}) {
   const gym = useGym();
   const access = useFeatureAccess();
   const items = NAV_ITEMS.filter((n) => !access(n.feature).hidden);
+  const ref = useRef<HTMLElement>(null);
+
+  // Move focus into the drawer when it opens.
+  useEffect(() => {
+    if (!drawer || hidden) return;
+    const el = ref.current;
+    (el?.querySelector<HTMLElement>('[aria-current="page"]') ?? el?.querySelector<HTMLElement>('a'))?.focus();
+  }, [drawer, hidden]);
 
   return (
-    <aside className={`${styles.sidebar} printHide`} aria-label="Sidebar">
+    <aside
+      id={id}
+      ref={ref}
+      className={`${styles.sidebar} printHide`}
+      aria-label="Sidebar"
+      inert={hidden}
+      role={drawer ? 'dialog' : undefined}
+      aria-modal={drawer && !hidden ? true : undefined}>
       <div className={styles.brand}>
         <Monogram text={gym.logo.monogram} size="md" />
         <div className={styles.brandText}>
           <span className={styles.brandName}>{gym.shortName}</span>
           <span className="labelSm muted">Admin</span>
         </div>
+        {drawer ? (
+          <span className={styles.drawerClose}>
+            <IconButton icon={X} label="Close menu" onClick={onClose} />
+          </span>
+        ) : null}
       </div>
       <nav aria-label="Main" className={styles.navScroll}>
         <ul className={styles.navList}>
@@ -83,6 +144,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
       </nav>
       <div className={styles.sideFoot}>
         <SideLink item={SETTINGS_ITEM} collapsed={collapsed} locked={false} />
+        {drawer ? null : (
         <button
           type="button"
           className={`${styles.navLink} ${styles.collapseBtn}`}
@@ -93,6 +155,7 @@ function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => 
           {collapsed ? <ChevronsRight size={18} aria-hidden /> : <ChevronsLeft size={18} aria-hidden />}
           <span className={styles.navLabel}>Collapse</span>
         </button>
+        )}
       </div>
     </aside>
   );
@@ -119,7 +182,7 @@ function SideLink({ item, collapsed, locked }: { item: NavItem; collapsed: boole
   );
 }
 
-function TopBar({ onSearch }: { onSearch: () => void }) {
+function TopBar({ onSearch, onMenu, menuOpen }: { onSearch: () => void; onMenu?: () => void; menuOpen: boolean }) {
   const matches = useMatches();
   const handle = [...matches].reverse().find((m) => (m.handle as RouteHandle | undefined)?.title)?.handle as RouteHandle | undefined;
   const reminders = useFeature('owner_reminders');
@@ -127,6 +190,11 @@ function TopBar({ onSearch }: { onSearch: () => void }) {
 
   return (
     <header className={`${styles.topbar} printHide`}>
+      {onMenu ? (
+        <button type="button" className={styles.menuBtn} onClick={onMenu} aria-label="Open menu" aria-controls="app-sidebar" aria-expanded={menuOpen}>
+          <Menu size={22} aria-hidden />
+        </button>
+      ) : null}
       <div className={styles.titleBlock}>
         {handle?.Heading ? <handle.Heading /> : <h1 className={styles.pageTitle}>{handle?.title ?? 'Admin'}</h1>}
       </div>

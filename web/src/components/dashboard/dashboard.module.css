@@ -459,3 +459,34 @@ a.rowName:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* ---------- Phone ---------- */
+@media (max-width: 767px) {
+  .heroBody {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-md);
+  }
+  .hero {
+    padding: var(--space-md);
+  }
+  .heroValue {
+    white-space: normal;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-lg);
+  }
+  .action {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+  }
+  .attention {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .tile {
+    min-height: 64px;
+  }
+}

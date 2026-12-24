@@ -83,3 +83,10 @@
   font-size: var(--type-display3);
   line-height: 34px;
 }
+
+@media (max-width: 767px) {
+  .ringRow {
+    flex-wrap: wrap;
+    gap: var(--space-md);
+  }
+}
